@@ -290,6 +290,13 @@ button.stat{display:block}
 .dmc:hover{transform:translateY(-1px)}.dmc img{height:28px;width:auto;display:block}.dmc span{opacity:.75;white-space:nowrap}
 .side-c{margin-top:10px;justify-content:center}.sheet-c{justify-self:center}
 #toast{bottom:92px;opacity:0;transform:translateX(-50%) translateY(30px);pointer-events:none;transition:transform .25s,opacity .25s}#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.mreg th,.mreg td{padding:6px 8px;vertical-align:middle}.mreg th small{display:block;font-weight:500;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0}
+.mreg input.mi{width:72px;min-height:42px;text-align:center;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;padding:0 4px}
+.mreg input.mi:focus{outline:2px solid var(--g);outline-offset:0;border-color:var(--g)}.mreg input.mi.bad{border-color:#d33;background:rgba(220,50,50,.08)}
+.mreg tr.abr td{opacity:.5}.mreg td.nm{white-space:nowrap;font-weight:600}.mres tr.avgr td{background:var(--pan)}.mres td,.mres th{white-space:nowrap}
+@media (max-width:600px){.form>.f{grid-column:1/-1!important}.mreg th:first-child,.mreg td:first-child{display:none}.mreg input.mi{width:58px}.mreg td.nm{white-space:normal;min-width:96px;font-size:14px;line-height:1.25}.mreg th,.mreg td{padding:5px 4px}}
+table.plan{width:100%;max-width:560px}table.plan td:first-child{white-space:nowrap}table.plan th,table.plan td{padding:4px 6px}table.plan input{width:100%;min-height:42px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:0 8px;font:inherit}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
 <nav class="tabbar" id="nav" aria-label="Main">
@@ -307,7 +314,6 @@ button.stat{display:block}
 </div></div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
-
 <script src="/config.js"></script><script src="/supabase.js"></script>
 <script>
 {
@@ -324,9 +330,32 @@ const TODAY=ymd(new Date());
 const at=(date,h,m)=>{const d=pYmd(date);d.setHours(h,m,0,0);return d.getTime()};
 const uid=p=>p+Math.random().toString(36).slice(2,8);
 
-const FEE_TERMS=[{l:'Term 1',due:'2026-06-15',p:.4},{l:'Term 2',due:'2026-09-15',p:.3},{l:'Term 3',due:'2026-12-15',p:.3}];
+const FEE_TERMS=[{l:'Part 1',due:'2026-06-15',p:.4},{l:'Part 2',due:'2026-09-15',p:.3},{l:'Part 3',due:'2026-12-15',p:.3}];
 const BATCH_FEE={B1:36000,B2:45000,B3:30000,B4:42000,B5:24000};
 const SOURCES=['Walk-in','Instagram','Google','Referral','WhatsApp','Pamphlet'];
+/* ---------- Classes: grades 5–12, CBSE / State Board, automatic subjects ---------- */
+const GRADES=[5,6,7,8,9,10,11,12];const BOARDS=['CBSE','State Board'];
+function subjFor(g,board){g=+g;const st=board==='State Board';
+ if(g>=11)return st?['Tamil','English','Physics','Chemistry','Mathematics','Biology','Computer Science']:['English','Physics','Chemistry','Mathematics','Biology','Computer Science'];
+ return st?['Tamil','English','Mathematics','Science','Social Science']:['English','Tamil','Mathematics','Science','Social Science']}
+const gradeOf=b=>+(b?.grade||(String(b?.name||'').match(/\d+/)||[0])[0]);
+const boardOf=b=>b?.board||(/State/i.test(b?.name||'')?'State Board':'CBSE');
+const batchFee=b=>b?(b.fee??BATCH_FEE[b.id]??0):0;
+const subOrder=bid=>{const b=batchBy(bid);return subjFor(gradeOf(b),boardOf(b))};
+
+/* ---------- Fee plan (part-wise payment) ---------- */
+function addMonths(d,n){const x=pYmd(d);x.setMonth(x.getMonth()+n);return ymd(x)}
+function splitPlan(fee,parts,start){parts=Math.max(1,Math.min(6,+parts||1));const base=Math.floor(fee/parts/100)*100;const gap=Math.max(1,Math.floor(9/parts));
+ return Array.from({length:parts},(_,i)=>({l:'Part '+(i+1),amt:i===parts-1?fee-base*(parts-1):base,due:addMonths(start||TODAY,i*gap)}))}
+function planBox(fee,opt,plan){if(opt==='Full')return `<p class="sm mut" style="margin:0">Full payment of <b>${inr(fee)}</b> at the time of joining.</p>`;
+ const tot=plan.reduce((a,x)=>a+(+x.amt||0),0);
+ return `<table class="plan"><thead><tr><th>Part</th><th>Amount (₹)</th><th>Due date</th></tr></thead><tbody>${plan.map((x,i)=>`<tr><td><b>${esc(x.l||'Part '+(i+1))}</b></td><td><input class="pAmt" type="number" min="0" step="100" value="${x.amt}" aria-label="Part ${i+1} amount"></td><td><input class="pDue" type="date" value="${esc(x.due)}" aria-label="Part ${i+1} due date"></td></tr>`).join('')}</tbody></table>
+ <p class="sm ${tot===fee?'mut':'down'}" id="planTot" style="margin:8px 0 0">Total of parts: <b>${inr(tot)}</b> of ${inr(fee)}${tot===fee?' ✓':' · must match the fees amount'}</p>`}
+function readPlan(){return[...document.querySelectorAll('#aPlanBox tbody tr')].map((tr,i)=>({l:'Part '+(i+1),amt:+tr.querySelector('.pAmt').value||0,due:tr.querySelector('.pDue').value||TODAY}))}
+function admFeeNow(){return +($('#aFee')?.value)||batchFee(batchBy($('#aBatch')?.value))||0}
+function refreshPlan(keep){const box=$('#aPlanBox');if(!box)return;const opt=$('#aPay').value,fee=admFeeNow();$('#aPartsF').hidden=opt==='Full';
+ const plan=keep?readPlan():splitPlan(fee,$('#aParts').value,$('#aDate').value||TODAY);box.innerHTML=planBox(fee,opt,plan)}
+
 function tParse(x,pm){const[h,m]=String(x).trim().split(':').map(Number);return((pm&&h<12?h+12:h))*60+(m||0)}
 function startMin(t){const p=String(t).split(/[–-]/);return tParse(p[0].replace(/[AP]M/i,''),/PM/i.test(t))}
 function endMin(t){const p=String(t).split(/[–-]/);return tParse((p[1]||p[0]).replace(/[AP]M/i,''),/PM/i.test(t))}
@@ -343,11 +372,11 @@ function seed(){
   {id:'S5',name:'Meena Sundaram',role:'Faculty',subject:'English',phone:'9840056789'},
   {id:'S6',name:'Sathish R',role:'Admin',subject:'Front office',phone:'9840067890'}];
  const batches=[
-  {id:'B1',name:'Class 10 CBSE',staffId:'S1',time:'4:30 – 6:30 PM',subjects:['Mathematics','Science']},
-  {id:'B2',name:'Class 12 CBSE',staffId:'S2',time:'5:00 – 7:00 PM',subjects:['Physics','Chemistry','Mathematics']},
-  {id:'B3',name:'Class 9 CBSE',staffId:'S3',time:'4:30 – 6:00 PM',subjects:['Mathematics','Science']},
-  {id:'B4',name:'Class 11 CBSE',staffId:'S4',time:'5:00 – 7:00 PM',subjects:['Mathematics','Physics']},
-  {id:'B5',name:'Class 8 CBSE',staffId:'S5',time:'4:00 – 5:30 PM',subjects:['English','Mathematics']}];
+  {id:'B1',name:'Grade 10 CBSE',grade:10,board:'CBSE',staffId:'S1',time:'4:30 – 6:30 PM',subjects:['Mathematics','Science']},
+  {id:'B2',name:'Grade 12 CBSE',grade:12,board:'CBSE',staffId:'S2',time:'5:00 – 7:00 PM',subjects:['Physics','Chemistry','Mathematics']},
+  {id:'B3',name:'Grade 9 State Board',grade:9,board:'State Board',staffId:'S3',time:'4:30 – 6:00 PM',subjects:['Mathematics','Science']},
+  {id:'B4',name:'Grade 11 CBSE',grade:11,board:'CBSE',staffId:'S4',time:'5:00 – 7:00 PM',subjects:['Mathematics','Physics']},
+  {id:'B5',name:'Grade 8 State Board',grade:8,board:'State Board',staffId:'S5',time:'4:00 – 5:30 PM',subjects:['English','Mathematics']}];
  const names={B1:['Aarav Krishnan','Diya Senthil','Rahul Murugan','Sneha Venkatesh','Harish Balaji'],
   B2:['Nithya Rajan','Vishal Anand','Keerthana Mohan','Sanjay Prakash','Pooja Natarajan'],
   B3:['Arjun Selvam','Kavya Ramesh','Mohammed Irfan','Lakshana Gopal','Rohit Iyer'],
@@ -363,16 +392,17 @@ function seed(){
    for(const st of students.filter(x=>x.batch===b.id)){const v=i===0?(st.name==='Rahul Murugan'?'A':'P'):(r()<.88?'P':'A');marks[st.id]=v;if(v==='P')times[st.id]=hmStr(sm+(r()<.14?ri(11,28):ri(-14,8)))}
    stuAtt[k][b.id]={by:'admin',at:at(k,Math.floor(sm/60),sm%60+12),marks,times,closedAt:i===0?null:at(k,Math.floor(em/60),em%60+ri(-3,8))}}
  }
+ for(const b of batches)b.subjects=subjFor(b.grade,b.board);
  const marks=[];
- const exams=[['Unit Test 1',50,40],['Unit Test 2',50,26],['Monthly Test – Nov',50,12],['Half-Yearly Mock',100,3]];
- for(const st of students){const b=batches.find(x=>x.id===st.batch);const base=ri(55,88);
-  exams.forEach(([ex,max,ago],ei)=>{const d=new Date();d.setDate(d.getDate()-ago);
-   for(const sub of b.subjects){const pct=Math.max(35,Math.min(99,base+ei*ri(0,4)+ri(-8,8)));marks.push({id:uid('m'),sid:st.id,type:'academy',exam:ex,subject:sub,score:Math.round(pct*max/100),max,date:ymd(d)})}});
+ const exams=[['Unit Test 1',50,40,[0]],['Unit Test 2',50,26,[1]],['Monthly Test – Nov',50,12,[0,1]],['Half-Yearly Mock',100,3,[0,1,2]]];
+ for(const st of students){const b=batches.find(x=>x.id===st.batch);const base=ri(55,88);const core=b.grade>=11?['Physics','Chemistry','Mathematics']:['Mathematics','Science','English'];
+  exams.forEach(([ex,max,ago,si],ei)=>{const d=new Date();d.setDate(d.getDate()-ago);const ab=st.name==='Rahul Murugan'&&ei===2;
+   for(const sub of si.map(k=>core[k])){const pct=Math.max(35,Math.min(99,base+ei*ri(0,4)+ri(-8,8)));marks.push({id:uid('m'),tid:'t'+b.id+'x'+ei,sid:st.id,type:'academy',exam:ex,subject:sub,score:ab?0:Math.round(pct*max/100),max,date:ymd(d),...(ab?{ab:true}:{})})}});
   if(st.batch==='B2'||st.batch==='B4'){const ex=st.batch==='B2'?'CBSE Class 10 Board (2024–25)':'CBSE Class 10 Board (2025–26)';const dt=st.batch==='B2'?'2025-05-13':'2026-05-13';
    for(const sub of ['English','Tamil','Mathematics','Science','Social Science'])marks.push({id:uid('m'),sid:st.id,type:'board',exam:ex,subject:sub,score:Math.min(100,base+ri(-6,12)),max:100,date:dt})}}
  const erp=seedERP(r,ri,students,staff,marks);settings.bioDevice='Face + fingerprint terminal (cloud)';settings.bioSerial='DEMO-1111-01';settings.bioLast=null;
  settings.grace=10;settings.adminName='Admin';Object.assign(settings,{tagline:'Your Education! Our passion !!',email:'11.11academy202@gmail.com',branches:'Theradi Branch & Rajakadai Branch, Thiruvottiyur.',mobiles:'8248 683792 | 9994435094',acYear:'2027 – 2028',admValid:'2028'});
- return{v:6,settings,staff,batches,students,staffAtt,stuAtt,marks,fees:erp.fees,enquiries:erp.enquiries};
+ return{v:7,settings,staff,batches,students,staffAtt,stuAtt,marks,fees:erp.fees,enquiries:erp.enquiries};
 }
 const TKEY='academy1111-theme';
 const getTheme=()=>{try{return localStorage.getItem(TKEY)||'system'}catch(e){return 'system'}};
@@ -385,9 +415,9 @@ applyTheme(getTheme());
 const CFG=window.APP_CONFIG||{};
 const CLOUD=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase&&window.supabase.createClient);
 let ME=null;
-function emptyState(){const d=seed();return{v:6,settings:d.settings,staff:[],batches:[],students:[],staffAtt:{},stuAtt:{},marks:[],fees:[],enquiries:[]}}
+function emptyState(){const d=seed();return{v:7,settings:d.settings,staff:[],batches:[],students:[],staffAtt:{},stuAtt:{},marks:[],fees:[],enquiries:[]}}
 let S=null;
-if(!CLOUD){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||S.v!==6)S=seed()}else S=emptyState();
+if(!CLOUD){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||S.v!==7)S=seed()}else S=emptyState();
 const save=()=>{try{localStorage.setItem(CLOUD?KEY+'-cloud':KEY,JSON.stringify(S))}catch(e){}if(CLOUD)queuePush()};
 if(!CLOUD)save();
 
@@ -421,12 +451,12 @@ function finAllMsg(date){const day=S.stuAtt[date]||{};const done=S.batches.filte
  return `*11:11 Academy – Classes finished today*\nDate: ${fmtD(date)}\n`+done.map(b=>`• ${b.name}: ended ${fmtT(day[b.id].closedAt)} (${stuOf(b.id).filter(s=>day[b.id].marks[s.id]==='P').length} students left)`).join('\n')+`\nAll students have left the academy.\n${sig()}`}
 
 /* marks helpers */
-const mOf=(sid,type)=>S.marks.filter(m=>m.sid===sid&&m.type===type);
-function examAvgs(sid){const g={};for(const m of mOf(sid,'academy')){(g[m.exam]??={s:0,x:0,d:m.date});g[m.exam].s+=m.score;g[m.exam].x+=m.max}
- return Object.entries(g).sort((a,b)=>a[1].d<b[1].d?-1:1).map(([e,v])=>({exam:e,p:pct(v.s,v.x),d:v.d}))}
+const mOf=(sid,type)=>S.marks.filter(m=>m.sid===sid&&m.type===type&&!m.ab);
+function examAvgs(sid){const g={};for(const m of mOf(sid,'academy')){const k=m.tid||m.exam;(g[k]??={s:0,x:0,d:m.date,e:m.exam});g[k].s+=m.score;g[k].x+=m.max}
+ return Object.values(g).sort((a,b)=>a.d<b.d?-1:1).map(v=>({exam:v.e,p:pct(v.s,v.x),d:v.d}))}
 function boardPct(sid){const b=mOf(sid,'board');if(!b.length)return null;return pct(b.reduce((a,m)=>a+m.score,0),b.reduce((a,m)=>a+m.max,0))}
 function reportMsg(s){const b=batchBy(s.batch),ea=examAvgs(s.id),bp=boardPct(s.id);
- return `*11:11 Academy – Progress report*\nStudent: ${s.name} (${b?.name||''})\n\nAcademy tests:\n`+ea.map(e=>`• ${e.exam}: ${e.p}%`).join('\n')+(bp!=null?`\n\nCBSE board: ${bp}% (${mOf(s.id,'board')[0].exam})`:'')+`\n\nAttendance (last 30 days): ${stuAttPct(s.id)}%\n${sig()}`}
+ return `*11:11 Academy – Progress report*\nStudent: ${s.name} (${b?.name||''})\n\nAcademy tests:\n`+ea.map(e=>`• ${e.exam}: ${e.p}%`).join('\n')+(bp!=null?`\n\nBoard exam: ${bp}% (${mOf(s.id,'board')[0].exam})`:'')+`\n\nAttendance (last 30 days): ${stuAttPct(s.id)}%\n${sig()}`}
 function stuAttPct(sid){const st=S.students.find(x=>x.id===sid);let p=0,t=0;const lim=new Date();lim.setDate(lim.getDate()-30);
  for(const[d,day]of Object.entries(S.stuAtt)){if(pYmd(d)<lim)continue;const r=day[st.batch];if(r&&r.marks[sid]){t++;if(r.marks[sid]==='P')p++}}return pct(p,t)}
 
@@ -439,7 +469,7 @@ const IC={search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>',pl
  gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',chat:'<path d="M4 20l1.3-3.8A8 8 0 1 1 8.2 19z"/><path d="M9 10.5h6M9 13.5h4"/>'};
 const ico=n=>`<svg viewBox="0 0 24 24">${IC[n]}</svg>`;
 const ini=n=>n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase();
-const TILES=[['search','search','Search student','b'],['stud','users','Attendance','b'],['close','clock','Class finished','r'],['adm','plus','Admissions',''],['fees','rupee','Fees','w'],['enq','phone','Enquiries','y'],['marks','book','Marks','y'],['emp','id','Employees','b'],['rep','chart','Reports',''],['dir','layers','Batches',''],['set','gear','Settings','y'],['users','plus','Users','r']];
+const TILES=[['search','search','Search student','b'],['stud','users','Attendance','b'],['close','clock','Class finished','r'],['adm','plus','Admissions',''],['fees','rupee','Fees','w'],['enq','phone','Enquiries','y'],['marks','book','Marks','y'],['emp','id','Employees','b'],['rep','chart','Reports',''],['dir','layers','Classes',''],['set','gear','Settings','y'],['users','plus','Users','r']];
 const tileHtml=([v,i,l,c])=>`<button class="tile" data-v="${v}"><i class="${c}">${ico(i)}</i>${l}</button>`;
 V.dash=()=>{
  const sa=S.staffAtt[TODAY]||{},day=S.stuAtt[TODAY]||{};
@@ -497,7 +527,7 @@ V.stud=()=>{
  return `<div class="head"><div><h1>Student attendance</h1><p class="demo">Tap P when a student arrives: the time is noted automatically and can be edited. Late = more than ${+S.settings.grace||10} min after the class starts. Dots: <i class="cdot lg"></i> not marked <i class="cdot lg saved"></i> saved <i class="cdot lg done"></i> finished.</p></div>
  <div class="row"><div class="f"><label for="adate">Date</label><input type="date" id="adate" value="${U.date}" max="${TODAY}"></div></div></div>
  <div class="ctabs scroll" role="tablist" aria-label="Classes">${bs.map(x=>{const r=(S.stuAtt[U.date]||{})[x.id];const st=!r?'':r.closedAt?'done':'saved';
-  return `<button role="tab" aria-selected="${x.id===b.id}" class="ct ${x.id===b.id?'on':''}" data-bt="${x.id}"><b>${esc(x.name.replace(/ CBSE$/,''))}</b><span>${esc(x.time)}</span><i class="cdot ${st}" title="${st==='done'?'Class finished':st==='saved'?'Attendance saved':'Not marked'}"></i></button>`}).join('')}</div>
+  return `<button role="tab" aria-selected="${x.id===b.id}" class="ct ${x.id===b.id?'on':''}" data-bt="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.time)}</span><i class="cdot ${st}" title="${st==='done'?'Class finished':st==='saved'?'Attendance saved':'Not marked'}"></i></button>`}).join('')}</div>
  <div class="grid g2">
  <div class="card"><div class="head" style="margin-bottom:8px"><div><h3>${esc(b.name)}</h3><div class="sm mut">${esc(b.time)} · Faculty: ${esc(sName(b.staffId))}</div></div>
   <div>${rec?`<span class="pill ok">Saved ${fmtT(rec.at)}</span>`:'<span class="pill wait">Not saved</span>'}</div></div>
@@ -529,24 +559,6 @@ V.close=()=>{
    `<pre class="msg">${esc(finMsg(TODAY,b,r))}</pre><div class="row"><a class="btn wa" target="_blank" rel="noopener" href="${wa('',finMsg(TODAY,b,r))}">Send to WhatsApp group</a><button class="btn alt" data-copy="${esc(finMsg(TODAY,b,r))}">Copy</button><button class="btn alt" data-unfin="${b.id}">Undo</button></div>`}
   </div>`}).join('')}</div>`};
 
-V.marks=()=>{
- const bs=(U.mb==='all'?myBatches():myBatches().filter(b=>b.id===U.mb));
- const st=S.students.filter(s=>bs.some(b=>b.id===s.batch));
- let body='';
- if(U.mt==='academy'){
-  body=st.map(s=>{const ea=examAvgs(s.id);const tr=ea.length>1?ea.at(-1).p-ea[0].p:0;const last=ea.at(-1);
-   return `<button class="li" data-prof="${s.id}" style="width:100%;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;box-shadow:none;background:var(--pan)"><div class="av ${last&&last.p>=75?'':last&&last.p>=60?'y':'r'}">${last?last.p:'—'}</div><div class="tx"><b>${esc(s.name)}</b><span>${esc(batchBy(s.batch)?.name)} · ${last?esc(last.exam):'No tests'}</span></div>
-   <div class="end"><span class="spark">${ea.map(e=>`<i style="height:${Math.max(8,e.p)}%" class="${e.p<60?'lo':''}"></i>`).join('')}</span><span class="sm ${tr>=0?'up':'down'}">${tr>=0?'▲':'▼'} ${Math.abs(tr)}%</span></div></button>`}).join('')||'<p class="mut">No students.</p>'}
- else{const short={English:'Eng',Tamil:'Tam',Mathematics:'Maths',Science:'Sci','Social Science':'Soc',Physics:'Phy',Chemistry:'Chem','Computer Science':'CS'};
-  body=st.map(s=>{const sm=mOf(s.id,'school'),bm=mOf(s.id,'board'),sp=schoolPct(s.id),bp=boardPct(s.id);if(!sm.length&&!bm.length)return'';
-   return `<button class="li lb" data-prof="${s.id}" style="box-shadow:none;background:var(--pan);align-items:flex-start"><div class="av ${sp>=75?'':sp>=60?'y':'r'}">${sp??'—'}</div><div class="tx"><b>${esc(s.name)}</b><span>${sm.length?esc(sm[0].exam):''}${bp!=null?' · CBSE board '+bp+'%':''}</span>
-   <span class="subs">${sm.map(m=>`<em>${esc(short[m.subject]||m.subject)} <b>${m.score}</b></em>`).join('')}</span></div></button>`}).join('')||'<p class="mut">No school marks yet. Open a student and add them.</p>'}
- return `<div class="head"><div><h1>Marks</h1><p class="demo">Sample marks: 4 centre tests and a school quarterly exam for every student; Class 10 CBSE board results for Classes 11 and 12.</p></div>
- <div class="row"><div class="tabs2"><button class="${U.mt==='academy'?'on':''}" data-mt="academy">Centre tests</button><button class="${U.mt==='board'?'on':''}" data-mt="board">Academic (school)</button></div>
- <select id="mb" aria-label="Batch filter" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px"><option value="all">${isAdmin()?'All batches':'My batches'}</option>${myBatches().map(b=>`<option value="${b.id}" ${U.mb===b.id?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div></div>
- <div class="card"><h3>${U.mt==='academy'?'11:11 Academy centre tests · average %':'School exams and CBSE board · total %'}</h3>${body}<p class="sm mut" style="margin:10px 0 0">Tap a student for the full report and to add marks.</p></div>
- <div id="prof">${U.prof?profile(U.prof):''}</div>`};
-
 function profile(sid){const s=S.students.find(x=>x.id===sid);if(!s)return'';const b=batchBy(s.batch),ea=examAvgs(sid),bm=mOf(sid,'board'),am=mOf(sid,'academy');
  const subs=[...new Set(am.map(m=>m.subject))];
  return `<div class="card" style="margin-top:16px"><div class="head"><div><h2>${esc(s.name)}</h2><div class="sm mut">Roll ${s.roll} · ${esc(b?.name)} · Staff: ${esc(sName(b?.staffId))} · Parent: ${esc(s.parent)}, +91 ${esc(s.phone)} · Attendance ${stuAttPct(sid)}%</div></div>
@@ -560,7 +572,7 @@ function profile(sid){const s=S.students.find(x=>x.id===sid);if(!s)return'';cons
  </div>
  <h3 style="margin:18px 0 10px">Add marks</h3>
  <form id="addMark" class="form" data-sid="${sid}">
-  <div class="f"><label for="mt">Type</label><select id="mt"><option value="academy">Centre test</option><option value="school">School exam</option><option value="board">CBSE board</option></select></div>
+  <div class="f"><label for="mt">Type</label><select id="mt"><option value="board">Board exam</option><option value="academy">Academy test</option><option value="school">School exam</option></select></div>
   <div class="f"><label for="mex">Exam</label><input id="mex" list="exl" required placeholder="Unit Test 3"><datalist id="exl"><option>Unit Test 3</option><option>School Half-Yearly Exam (Dec 2026)</option><option>Monthly Test – Dec</option><option>Pre-Board 1</option><option>CBSE Class 10 Board (2025–26)</option><option>CBSE Class 12 Board (2026–27)</option></datalist></div>
   <div class="f"><label for="msub">Subject</label><input id="msub" list="sbl" required value="${esc(subs[0]||'')}"><datalist id="sbl">${['English','Tamil','Mathematics','Science','Social Science','Physics','Chemistry','Biology'].map(x=>`<option>${x}</option>`).join('')}</datalist></div>
   <div class="f"><label for="msc">Score</label><input id="msc" type="number" min="0" step="0.5" required inputmode="decimal"></div>
@@ -569,9 +581,17 @@ function profile(sid){const s=S.students.find(x=>x.id===sid);if(!s)return'';cons
   <button class="btn" type="submit">Add mark</button>
  </form></div>`}
 
-V.dir=()=>`<div class="head"><div><h1>Batches</h1><p class="demo">Batch timings decide when a student counts as late. Add students under Admissions and faculty under Employees.</p></div></div>
- <div class="card"><h3>Batches, timings and faculty</h3><table class="stack"><thead><tr><th>Batch</th><th>Timing</th><th>Students</th><th>Annual fee</th><th>Faculty</th></tr></thead><tbody>
- ${S.batches.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.time)}</td><td>${stuOf(b.id).length}</td><td class="n">${inr(BATCH_FEE[b.id]||0)}</td><td><select data-assign="${b.id}" aria-label="Staff for ${esc(b.name)}" class="selx" style="min-height:40px">${S.staff.map(s=>`<option value="${s.id}" ${s.id===b.staffId?'selected':''}>${esc(s.name)}</option>`).join('')}</select></td></tr>`).join('')}
+V.dir=()=>`<div class="head"><div><h1>Classes</h1><p class="demo">Grade 5 to Grade 12, CBSE or State Board. Subjects are set automatically from the grade and board. Timings decide when a student counts as late.</p></div><div class="row"><button class="btn" data-newcls="1">+ Add class</button></div></div>
+ ${U.clsForm?`<div class="card" style="margin-bottom:16px"><div class="head" style="margin-bottom:6px"><h3>New class</h3><button class="btn alt sm" data-cancelform="1">Cancel</button></div><form id="clsF" class="form">
+  <div class="f"><label for="cG">Grade</label><select id="cG">${GRADES.map(g=>`<option value="${g}">Grade ${g}</option>`).join('')}</select></div>
+  <div class="f"><label for="cB">Board</label><select id="cB">${BOARDS.map(x=>`<option>${x}</option>`).join('')}</select></div>
+  <div class="f"><label for="cSec">Section (optional)</label><input id="cSec" placeholder="e.g. Evening, Rajakadai"></div>
+  <div class="f"><label for="cT">Timing</label><input id="cT" required value="4:30 – 6:30 PM"></div>
+  <div class="f"><label for="cS">Faculty</label><select id="cS">${S.staff.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+  <div class="f"><label for="cF">Annual fee (₹)</label><input id="cF" type="number" min="0" step="500" value="30000"></div>
+  <button class="btn" type="submit">Add class</button></form></div>`:''}
+ <div class="card"><h3>Classes, timings and faculty</h3><table class="stack"><thead><tr><th>Class</th><th>Subjects</th><th>Timing</th><th>Students</th><th>Annual fee</th><th>Faculty</th></tr></thead><tbody>
+ ${S.batches.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td class="sm">${esc(subOrder(b.id).map(x=>SHORT[x]||x).join(', '))}</td><td>${esc(b.time)}</td><td>${stuOf(b.id).length}</td><td class="n">${inr(batchFee(b))}</td><td><select data-assign="${b.id}" aria-label="Staff for ${esc(b.name)}" class="selx" style="min-height:40px">${S.staff.map(s=>`<option value="${s.id}" ${s.id===b.staffId?'selected':''}>${esc(s.name)}</option>`).join('')}</select></td></tr>`).join('')}
  </tbody></table></div>`;
 
 V.set=()=>{const s=S.settings;return `<div class="head"><div><h1>Settings</h1><p class="demo">Admin-only app. Biometric attendance can be added later.</p></div></div>
@@ -641,7 +661,7 @@ const ENQ_ST=['New','Follow-up','Interested','Joined','Not interested'];
 const classNo=s=>{const b=batchBy(s.batch);return +(b?.name.match(/\d+/)||[0])[0]};
 const lbtn='class="li lb"';
 function feeInfo(s){
- const plan=FEE_TERMS.map(x=>({...x,amt:Math.round((s.fee||0)*x.p)}));
+ const plan=(s.plan&&s.plan.length?s.plan:FEE_TERMS.map(x=>({...x,amt:Math.round((s.fee||0)*x.p)}))).map(x=>({l:x.l,due:x.due,amt:+x.amt||0}));
  const pays=S.fees.filter(f=>f.sid===s.id).sort((a,b)=>a.date<b.date?-1:1);
  const paid=pays.reduce((a,f)=>a+f.amount,0);
  const dueNow=plan.filter(x=>x.due<=TODAY).reduce((a,x)=>a+x.amt,0);
@@ -652,7 +672,7 @@ function feeRemindMsg(s){const fi=feeInfo(s),b=batchBy(s.batch);const od=fi.plan
  return `Dear ${s.parent},\nA gentle reminder from 11:11 Academy.\nFee for *${s.name}* (${b?.name}, Adm No ${s.admNo}):\n`+(od.length?od.map(x=>`• ${x.l}: ${inr(x.amt-x.paid)} (due ${fmtD(x.due)})`).join('\n'):`• ${fi.next?.l||'Next term'}: ${inr((fi.next?.amt||0)-(fi.next?.paid||0))} due on ${fi.next?fmtD(fi.next.due):'-'}`)+`\nPaid so far: ${inr(fi.paid)} · Balance: ${inr(fi.bal)}\nYou can pay by UPI or cash at the office. Kindly ignore if already paid.\n${sig()}`}
 function receiptMsg(p){const s=stuBy(p.sid),fi=feeInfo(s);return `Dear ${s.parent},\nReceived ${inr(p.amount)} towards the fee of *${s.name}* (Adm No ${s.admNo}) on ${fmtD(p.date)} by ${p.mode}.\nReceipt No: ${p.rcpt}\nTotal paid: ${inr(fi.paid)} · Balance: ${inr(fi.bal)}\nThank you.\n${sig()}`}
 const welcomeMsg=s=>{const b=batchBy(s.batch);return `Dear ${s.parent},\nWelcome to 11:11 Academy! *${s.name}* has been admitted to ${b?.name} (${b?.time}).\nAdmission No: ${s.admNo}\nFaculty: ${sName(b?.staffId)}\nWe look forward to a great year together.\n${sig()}`};
-const enqMsg=e=>`Hello ${e.parent||'Sir/Madam'},\nThank you for your enquiry at 11:11 Academy for ${e.name} (${e.cls}).\nWe offer CBSE coaching for Classes 8–12 with small batches, regular tests and WhatsApp updates for parents.\nYou are welcome to attend a free demo class. Reply here to book a time.\n${sig()}`;
+const enqMsg=e=>`Hello ${e.parent||'Sir/Madam'},\nThank you for your enquiry at 11:11 Academy for ${e.name} (${e.cls}).\nWe offer coaching for CBSE and State Board students from Grade 5 to Grade 12 with small batches, regular tests and WhatsApp updates for parents.\nYou are welcome to attend a free demo class. Reply here to book a time.\n${sig()}`;
 
 function seedERP(r,ri,students,staff,marks){
  const schools=['Lotus Valley Public School','Sunrise CBSE School','Green Park Senior Secondary','Bharathi Vidyalaya (CBSE)','Little Flower Public School'];
@@ -664,20 +684,21 @@ function seedERP(r,ri,students,staff,marks){
  const pays=[];
  for(const s of students){const last=s.name.split(' ')[1];const cn=+(['B1','B2','B3','B4','B5'].indexOf(s.batch)>-1?{B1:10,B2:12,B3:9,B4:11,B5:8}[s.batch]:10);
   Object.assign(s,{admNo:'ADM-'+s.roll,father:'Mr. '+last,mother:'Mrs. '+moms[ri(0,moms.length-1)]+' '+last,gender:girls.test(s.name)?'Female':'Male',
-   dob:`${2026-cn-5}-${pad(ri(1,12))}-${pad(ri(1,28))}`,school:schools[ri(0,schools.length-1)]+', '+['Thiruvottiyur','Tondiarpet','Ennore'][ri(0,2)]+', Chennai',cls:'Class '+cn,board:'CBSE',
+   dob:`${2026-cn-5}-${pad(ri(1,12))}-${pad(ri(1,28))}`,school:schools[ri(0,schools.length-1)]+', '+['Thiruvottiyur','Tondiarpet','Ennore'][ri(0,2)]+', Chennai',cls:'Grade '+cn,board:({B3:'State Board',B5:'State Board'})[s.batch]||'CBSE',
    addr:`${ri(2,48)}, ${streets[ri(0,streets.length-1)]}, ${areas[ri(0,areas.length-1)]}, Chennai`,alt:r()<.6?'9'+ri(5,9)+String(ri(10000000,99999999)):'',
    blood:blood[ri(0,blood.length-1)],admDate:`2026-${pad(ri(4,6))}-${pad(ri(2,28))}`,bioId:2000+s.roll,fee:BATCH_FEE[s.batch],source:SOURCES[ri(0,SOURCES.length-1)]});
-  Object.assign(s,{fatherPhone:s.phone,motherPhone:s.alt,subjects:(cn>=11?['Physics','Chemistry','Mathematics']:['Mathematics','Science']).join(', '),courses:cn>=11&&r()<.5?[r()<.5?'NEET':'JEE']:[],structDate:s.admDate,reference:s.source==='Referral'?'Parent of '+['Aarav','Diya','Nithya','Arjun'][ri(0,3)]:s.source,admFee:2000,payOpt:r()<.3?'Full':'Two-Part'});
+  Object.assign(s,{fatherPhone:s.phone,motherPhone:s.alt,subjects:subjFor(cn,({B3:'State Board',B5:'State Board'})[s.batch]||'CBSE').join(', '),courses:cn>=11&&r()<.5?[r()<.5?'NEET':'JEE']:[],structDate:s.admDate,reference:s.source==='Referral'?'Parent of '+['Aarav','Diya','Nithya','Arjun'][ri(0,3)]:s.source,admFee:2000});
+  const full=r()<.25;s.payOpt=full?'Full':'Part-wise';s.plan=full?[{l:'Full payment',amt:s.fee,due:s.admDate}]:FEE_TERMS.map((t,i)=>({l:'Part '+(i+1),amt:Math.round(s.fee*t.p),due:t.due}));
   const pr=[.97,.85,.5];
-  FEE_TERMS.forEach((t,i)=>{if(t.due>TODAY)return;if(r()<pr[i]){const d=pYmd(t.due);d.setDate(d.getDate()+ri(-10,8));const amt=Math.round(s.fee*t.p);
+  if(full)pays.push({sid:s.id,amount:s.fee,date:s.admDate,mode:['UPI','Cash','Card'][ri(0,2)]});else FEE_TERMS.forEach((t,i)=>{if(t.due>TODAY)return;if(r()<pr[i]){const d=pYmd(t.due);d.setDate(d.getDate()+ri(-10,8));const amt=Math.round(s.fee*t.p);
    if(i===2&&r()<.3)pays.push({sid:s.id,amount:Math.round(amt/2),date:ymd(d),mode:'UPI'});else pays.push({sid:s.id,amount:amt,date:ymd(d),mode:['UPI','Cash','UPI','Card'][ri(0,3)]})}});
-  const subs=cn>=11?['English','Physics','Chemistry','Mathematics','Computer Science']:['English','Tamil','Mathematics','Science','Social Science'];
+  const subs=cn>=11?['English','Physics','Chemistry','Mathematics','Computer Science']:subjFor(cn,({B3:'State Board',B5:'State Board'})[s.batch]||'CBSE');
   const base=ri(58,90);for(const sub of subs)marks.push({id:uid('m'),sid:s.id,type:'school',exam:'School Quarterly Exam (Sep 2026)',subject:sub,score:Math.max(35,Math.min(99,base+ri(-9,9))),max:100,date:'2026-09-25'});
  }
  pays.sort((a,b)=>a.date<b.date?-1:1);const fees=pays.map((p,i)=>({id:uid('f'),rcpt:'R-'+String(i+1).padStart(4,'0'),...p}));
  const det=[['EMP-01','Senior Faculty','M.Sc, B.Ed (Mathematics)','2021-06-01',38000],['EMP-02','Senior Faculty','M.Sc (Physics)','2020-04-15',42000],['EMP-03','Faculty','M.Sc (Chemistry), B.Ed','2022-06-10',32000],['EMP-04','Faculty','B.E, M.Sc (Mathematics)','2023-05-20',30000],['EMP-05','Faculty','M.A (English), B.Ed','2022-11-01',28000],['EMP-06','Office Administrator','B.Com','2019-08-01',25000]];
  staff.forEach((s,i)=>{const d=det[i]||['EMP-'+pad(i+1),'Faculty','','2024-06-01',25000];Object.assign(s,{empId:d[0],desig:d[1],qual:d[2],doj:d[3],salary:d[4],bioId:101+i,blood:blood[ri(0,5)],addr:`${areas[ri(0,areas.length-1)]}, Chennai`})});
- const en=[['Varun Prakash','Class 10 CBSE'],['Aditi Raman','Class 12 CBSE'],['Sai Charan','Class 9 CBSE'],['Nandhini K','Class 11 CBSE'],['Rithik S','Class 8 CBSE'],['Swetha M','Class 10 CBSE'],['Hari Krishna','Class 12 CBSE'],['Meghana R','Class 9 CBSE'],['Akash V','Class 11 CBSE'],['Tanvi J','Class 10 CBSE'],['Gautham N','Class 8 CBSE'],['Divya Bharathi','Class 12 CBSE']];
+ const en=[['Varun Prakash','Grade 10 CBSE'],['Aditi Raman','Grade 12 CBSE'],['Sai Charan','Grade 9 State Board'],['Nandhini K','Grade 11 CBSE'],['Rithik S','Grade 8 State Board'],['Swetha M','Grade 10 CBSE'],['Hari Krishna','Grade 12 CBSE'],['Meghana R','Grade 9 State Board'],['Akash V','Grade 11 CBSE'],['Tanvi J','Grade 10 CBSE'],['Gautham N','Grade 8 State Board'],['Divya Bharathi','Grade 12 CBSE']];
  const st=['New','Follow-up','Interested','Joined','Follow-up','New','Not interested','Interested','Follow-up','Joined','New','Follow-up'];
  const enquiries=en.map(([n,c],i)=>{const d=new Date();d.setDate(d.getDate()-ri(0,24));const f=new Date();f.setDate(f.getDate()+[-2,0,1,0,3,0,0,2,-1,0,4,0][i]);
   return{id:uid('e'),name:n,cls:c,parent:'Mr. '+n.split(' ')[1].replace(/^[A-Z]$/,'Kumar'),phone:'9'+ri(5,9)+String(ri(10000000,99999999)),school:schools[ri(0,schools.length-1)],source:SOURCES[ri(0,SOURCES.length-1)],date:ymd(d),follow:ymd(f),status:st[i],notes:['Wants demo class','Asked about fees','Comparing with another centre','Joined after demo','Call after exams','Needs evening batch','Too far from home','Sibling studies here','Asked for NEET foundation','Joined','Pamphlet at school gate','Parent will visit Saturday'][i]}});
@@ -722,8 +743,8 @@ function formPages(s){
   <div class="ay"><span></span><b>Academic Year: ${v(st.acYear)}</b><span></span></div>
   <div class="g2c">
    <div class="bx sd"><h2>1. STUDENT DETAILS</h2><div class="bb">${kvl('Student Name',v(s?.name))}${kvl('Roll Number',v(s?.roll))}${kvl('Class',v(s?.cls))}${kvl('Board',v(s?.board))}${kvl('Parent / Guardian Name',v(s?.parent))}${kvl('Contact Number',v(ph(s?.phone)))}</div></div>
-   <div class="bx fd"><h2>2. FEE PAYMENT DETAILS</h2><div class="bb"><b>Payment Option:</b><div class="po">${box(s?.payOpt==='Full')} Full Payment <span style="display:inline-block;width:6mm"></span>${box(s?.payOpt==='Two-Part')} Two-Part Payment</div>
-    ${kvl('First Payment',pays[0]?inr(pays[0].amount):'')}${kvl('Second Payment',pays[1]?inr(pays[1].amount):'')}${kvl('Date',pays[0]?fmtD(pays[0].date):'')}</div><div class="ou">For Office Use Only</div></div>
+   <div class="bx fd"><h2>2. FEE PAYMENT DETAILS</h2><div class="bb"><b>Payment Option:</b><div class="po">${box(s?.payOpt==='Full')} Full Payment <span style="display:inline-block;width:6mm"></span>${box(s&&s.payOpt!=='Full')} Part-wise Payment</div>
+    ${kvl('Fees Amount',s?.fee?inr(s.fee):'')}${kvl('Parts',s?(s.payOpt==='Full'?'Full payment':`${feeInfo(s).plan.length} parts: `+feeInfo(s).plan.map(x=>inr(x.amt)).join(' + ')):'')}${kvl('First Payment',pays[0]?inr(pays[0].amount)+' on '+fmtDs(pays[0].date):'')}</div><div class="ou">For Office Use Only</div></div>
   </div>
   <div class="bx"><h2>3. ACADEMIC COMMITMENTS &amp; ACADEMIC POLICIES</h2><ol class="bb two">
    <li>Classes will be conducted six to seven days a week, subject to the academic schedule and notified government holidays.</li>
@@ -782,34 +803,173 @@ function stu360(sid){const s=stuBy(sid),b=batchBy(s.batch),fi=feeInfo(s),ea=exam
   <div class="stat"><b>${pct(P,T)}%</b><span>attendance overall (${P}/${T})</span></div>
   <div class="stat ${ms.length&&pct(mp,ms.length)<75?'r':''}"><b>${ms.length?pct(mp,ms.length)+'%':'—'}</b><span>this month (${mp}/${ms.length})</span></div>
   ${isAdmin()?`<div class="stat ${fi.overdue?'r':''}"><b>${fi.overdue?inr(fi.overdue):inr(fi.bal)}</b><span>${fi.overdue?'fee overdue':'fee balance'} · paid ${inr(fi.paid)}</span></div>`:`<div class="stat"><b>${schoolPct(sid)??'—'}%</b><span>school quarterly exam</span></div>`}
-  <div class="stat y"><b>${lastT?lastT.p+'%':'—'}</b><span>${lastT?esc(lastT.exam):'centre tests'}</span></div>
+  <div class="stat y"><b>${lastT?lastT.p+'%':'—'}</b><span>${lastT?esc(lastT.exam):'academy tests'}</span></div>
  </div>
  <div class="grid g2">
   <div class="card"><h3>Student details</h3><div class="kvs">${kv('Date of birth',s.dob?fmtD(s.dob)+' ('+age+' yrs)':'')}${kv('Gender',s.gender)}${kv('School',s.school)}${kv('Class / board',(s.cls||'')+(s.board?' · '+s.board:''))}${kv('Batch',b?(b.name+' · '+b.time):'')}${kv('Address',s.addr)}${kv('Joined through',s.source)}</div></div>
   <div class="card"><h3>Parents &amp; contact</h3><div class="kvs">${kv('Father',[s.father,s.fatherPhone&&'+91 '+s.fatherPhone].filter(Boolean).join(' · '))}${kv('Mother',[s.mother,s.motherPhone&&'+91 '+s.motherPhone].filter(Boolean).join(' · '))}${kv('WhatsApp (official)',s.phone?'+91 '+s.phone:'')}${kv('Reference',s.reference)}</div></div>
-  <div class="card"><h3>Course &amp; fees</h3><div class="kvs">${kv('Subjects',s.subjects)}${kv('Courses',(s.courses||[]).join(', ')||'—')}${kv('Structured date',s.structDate?fmtD(s.structDate):'')}${kv('Date of joining',s.admDate?fmtD(s.admDate):'')}${kv('Fees amount',s.fee?inr(s.fee):'')}${kv('Admission fees',s.admFee?inr(s.admFee):'')}${kv('Payment option',s.payOpt)}</div></div>
+  <div class="card"><h3>Course &amp; fees</h3><div class="kvs">${kv('Subjects',s.subjects)}${kv('Courses',(s.courses||[]).join(', ')||'—')}${kv('Structured date',s.structDate?fmtD(s.structDate):'')}${kv('Date of joining',s.admDate?fmtD(s.admDate):'')}${kv('Fees amount',s.fee?inr(s.fee):'')}${kv('Admission fees',s.admFee?inr(s.admFee):'')}${kv('Payment option',(s.payOpt==='Full'?'Full payment':'Part-wise')+(s.plan&&s.plan.length>1?' · '+s.plan.length+' parts':''))}</div></div>
   <div class="card"><h3>Attendance · last ${Math.min(20,strip.length)} classes</h3><div class="strip">${strip.slice(-20).map(x=>`<span title="${fmtD(x.d)}${x.t?' · '+fmtHM(x.t):''}">${cellHtml(x.v==='P'?(isLateT(b,x.t)?'l':'p'):'a')}</span>`).join('')||'<span class="mut">No classes yet.</span>'}</div>
    <p class="sm mut" style="margin:10px 0 0">${strip.slice(-5).reverse().map(x=>fmtDs(x.d)+': '+(x.v==='P'?'in '+fmtHM(x.t)+(isLateT(b,x.t)?' (late)':''):'absent')).join(' · ')||'No classes yet.'}</p></div>
   ${isAdmin()?`<div class="card"><div class="head" style="margin:0 0 8px"><h3>Fees · ${inr(fi.total)} for the year</h3></div>
-   <table><thead><tr><th>Term</th><th>Due</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody>${fi.plan.map(x=>`<tr><td>${x.l}</td><td>${fmtDs(x.due)}</td><td class="n">${inr(x.amt)}</td><td>${pil(x.st)}</td></tr>`).join('')}</tbody></table>
+   <table><thead><tr><th>Part</th><th>Due</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody>${fi.plan.map(x=>`<tr><td>${x.l}</td><td>${fmtDs(x.due)}</td><td class="n">${inr(x.amt)}</td><td>${pil(x.st)}</td></tr>`).join('')}</tbody></table>
    <p class="sm mut" style="margin:10px 0">${fi.pays.map(p=>`${p.rcpt}: ${inr(p.amount)} on ${fmtDs(p.date)} (${p.mode})`).join(' · ')||'No payments yet.'}</p>
    <div class="row"><button class="btn sm" data-collect="${s.id}">Collect fee</button>${fi.overdue||fi.bal?`<a class="btn sm wa" target="_blank" rel="noopener" href="${wa(s.phone,feeRemindMsg(s))}">Send fee reminder</a>`:''}</div></div>`:''}
-  <div class="card"><h3>Centre tests · 11:11 Academy</h3>${ea.length?`<div class="scroll"><table><thead><tr><th>Test</th>${subs.map(x=>`<th class="n">${esc(x)}</th>`).join('')}<th class="n">Avg</th></tr></thead><tbody>${ea.map(e=>`<tr><td class="sm">${esc(e.exam)}</td>${subs.map(x=>{const m=mOf(sid,'academy').find(y=>y.exam===e.exam&&y.subject===x);return `<td class="n">${m?m.score+'/'+m.max:'—'}</td>`}).join('')}<td class="n"><b>${e.p}%</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">No centre tests yet.</p>'}</div>
+  <div class="card"><h3>Academy tests · 11:11 Academy</h3>${ea.length?`<div class="scroll"><table><thead><tr><th>Test</th>${subs.map(x=>`<th class="n">${esc(x)}</th>`).join('')}<th class="n">Avg</th></tr></thead><tbody>${ea.map(e=>`<tr><td class="sm">${esc(e.exam)}</td>${subs.map(x=>{const m=mOf(sid,'academy').find(y=>y.exam===e.exam&&y.subject===x);return `<td class="n">${m?m.score+'/'+m.max:'—'}</td>`}).join('')}<td class="n"><b>${e.p}%</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">No academy tests yet.</p>'}</div>
   <div class="card"><h3>Academic marks · school</h3>${sch.length?`<p class="sm mut" style="margin:0 0 6px">${esc(sch[0].exam)}</p><div class="subs">${sch.map(m=>`<em>${esc(m.subject)} <b>${m.score}</b></em>`).join('')}</div><p style="margin:10px 0 0"><b>${schoolPct(sid)}%</b> <span class="mut sm">total</span></p>`:'<p class="mut">No school marks yet.</p>'}
    ${bm.length?`<p class="sm mut" style="margin:14px 0 6px">${esc(bm[0].exam)}</p><div class="subs">${bm.map(m=>`<em>${esc(m.subject)} <b>${m.score}</b></em>`).join('')}</div><p style="margin:10px 0 0"><b>${boardPct(sid)}%</b> <span class="mut sm">board total</span></p>`:''}</div>
  </div>`}
 
+/* ---------- Marks: class registers ---------- */
+const SHORT={English:'Eng',Tamil:'Tam',Mathematics:'Maths',Science:'Sci','Social Science':'SS',Physics:'Phy',Chemistry:'Chem',Biology:'Bio','Computer Science':'CS'};
+const MT_LABEL={academy:'Academy test',school:'School exam'};
+const fmtN=n=>Number.isInteger(n)?String(n):(+n).toFixed(1);
+function testsOf(bid,type){const ids=new Set(stuOf(bid).map(s=>s.id));const g=new Map();
+ for(const m of S.marks){if(m.type!==type||!ids.has(m.sid))continue;const k=m.tid||(bid+'|'+type+'|'+m.exam);let t=g.get(k);
+  if(!t){t={id:k,bid,type,exam:m.exam,date:m.date,max:m.max,subjects:[],marks:[]};g.set(k,t)}if(!t.subjects.includes(m.subject))t.subjects.push(m.subject);t.marks.push(m)}
+ const ord=subOrder(bid),ix=x=>{const i=ord.indexOf(x);return i<0?99:i};for(const t of g.values())t.subjects.sort((a,b)=>ix(a)-ix(b));
+ return[...g.values()].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)}
+function testRes(t){const subs=t.subjects;
+ const rows=stuOf(t.bid).map(s=>{const cells=subs.map(sub=>t.marks.find(m=>m.sid===s.id&&m.subject===sub)||null);const any=cells.some(Boolean);const ab=any&&cells.every(c=>!c||c.ab);
+  const got=cells.filter(c=>c&&!c.ab);const tot=got.reduce((a,c)=>a+c.score,0),mx=got.reduce((a,c)=>a+c.max,0);return{s,cells,any,ab,tot,mx,p:mx?Math.round(tot*1000/mx)/10:null}});
+ const ok=rows.filter(r=>r.p!=null).sort((a,b)=>b.p-a.p||b.tot-a.tot);let rank=0,last=null;ok.forEach((r,i)=>{if(r.p!==last){rank=i+1;last=r.p}r.rank=rank});
+ rows.sort((a,b)=>(a.rank??999)-(b.rank??999)||a.s.roll-b.s.roll);
+ const avg=ok.length?Math.round(ok.reduce((a,r)=>a+r.p,0)*10/ok.length)/10:null;
+ const subAvg=subs.map((_,i)=>{const c=rows.map(r=>r.cells[i]).filter(c=>c&&!c.ab);return c.length?Math.round(c.reduce((a,x)=>a+x.score,0)*10/c.length)/10:null});
+ return{rows,ok,avg,subAvg,absent:rows.filter(r=>r.ab).length}}
+function testMsg(t){const b=batchBy(t.bid),r=testRes(t),top=r.ok.slice(0,3);
+ return `*11:11 Academy – ${MT_LABEL[t.type]} results*\nClass: ${b?.name}\nTest: ${t.exam}\nDate: ${fmtD(t.date)} · out of ${t.max} per subject\nSubjects: ${t.subjects.join(', ')}\nAppeared: ${r.ok.length}/${r.rows.length}${r.absent?' · Absent: '+r.absent:''}\nClass average: ${r.avg??'-'}%\n`+(top.length?`Top scorers:\n${top.map(x=>`${x.rank}. ${x.s.name} – ${x.p}%`).join('\n')}\n`:'')+`The full marks list is in the PDF.\n${sig()}`}
+function newDraft(b,type,t){if(t){const sc={},ab={};for(const m of t.marks){if(m.ab){ab[m.sid]=true;continue}(sc[m.sid]??={})[m.subject]=String(m.score)}
+  return{id:t.id,type,name:t.exam,date:t.date,max:String(t.max),subjects:[...t.subjects],sc,ab}}
+ return{id:null,type,name:'',date:TODAY,max:type==='school'?'100':'50',subjects:[subOrder(b.id)[0]].filter(Boolean),sc:{},ab:{}}}
+function testList(b,type,tests){return `<div class="card"><div class="head" style="margin-bottom:8px"><div><h3>${esc(b.name)} · ${type==='school'?'School exams':'Academy tests'}</h3><div class="sm mut">Subjects: ${esc(subOrder(b.id).join(', '))}</div></div><button class="btn" data-newtest="1">+ New test</button></div>
+ ${tests.map(t=>{const r=testRes(t);return `<button ${lbtn} data-mtest="${esc(t.id)}" style="background:var(--pan);box-shadow:none"><div class="av ${r.avg>=75?'':r.avg>=60?'y':'r'}">${r.avg!=null?Math.round(r.avg):'—'}</div><div class="tx"><b>${esc(t.exam)}</b><span>${fmtD(t.date)} · ${esc(t.subjects.map(x=>SHORT[x]||x).join(', '))} · out of ${t.max} · ${r.ok.length}/${r.rows.length} students</span></div><div class="end sm mut">Open ›</div></button>`}).join('')||`<p class="mut">No ${type==='school'?'school exams':'academy tests'} yet for this class. Tap <b>+ New test</b> to enter marks for every student on one page.</p>`}</div>`}
+function testEditor(b,type){const D=U.mdraft,subs=subOrder(b.id),sel=D.subjects,st=[...stuOf(b.id)].sort((a,c)=>a.roll-c.roll);
+ const names=type==='school'?['Quarterly Exam','Half-Yearly Exam','Annual Exam','Revision Test','Pre-Board 1']:['Unit Test 1','Unit Test 2','Weekly Test','Monthly Test','Chapter Test','Revision Test','Model Exam'];
+ return `<div class="card"><div class="head" style="margin-bottom:8px"><h3>${D.id?'Edit':'New'} ${type==='school'?'school exam':'academy test'} · ${esc(b.name)}</h3><button class="btn alt sm" data-mcancel="1">Cancel</button></div>
+ <div class="form">
+  <div class="f" style="grid-column:span 2"><label for="tName">Test name</label><input id="tName" list="tnl" value="${esc(D.name)}" placeholder="${names[0]}" autocomplete="off"><datalist id="tnl">${names.map(x=>`<option>${x}</option>`).join('')}</datalist></div>
+  <div class="f"><label for="tDate">Test date</label><input id="tDate" type="date" value="${esc(D.date)}" max="${TODAY}"></div>
+  <div class="f"><label for="tMax">Marks out of (each subject)</label><input id="tMax" type="number" min="1" step="1" inputmode="numeric" value="${esc(D.max)}"></div>
+  <div class="f" style="grid-column:1/-1"><label>Subjects in this test</label><div class="row">${subs.map(x=>`<label class="chk"><input type="checkbox" data-tsub="${esc(x)}" ${sel.includes(x)?'checked':''}> ${esc(x)}</label>`).join('')}</div></div>
+ </div>
+ ${sel.length?`<div class="scroll" style="margin-top:14px"><table class="mreg"><thead><tr><th>Roll</th><th>Student</th>${sel.map(x=>`<th class="n">${esc(SHORT[x]||x)}<small>out of ${esc(D.max||'–')}</small></th>`).join('')}<th>Absent</th></tr></thead><tbody>
+ ${st.map(s=>{const ab=!!D.ab[s.id];return `<tr class="${ab?'abr':''}"><td class="n">${s.roll}</td><td class="nm">${esc(s.name)}</td>${sel.map(x=>`<td class="n"><input class="mi" type="number" inputmode="decimal" min="0" max="${esc(D.max)}" step="0.5" data-ms="${s.id}" data-msub="${esc(x)}" value="${esc(D.sc[s.id]?.[x]??'')}" ${ab?'disabled':''} enterkeyhint="next" aria-label="${esc(s.name)} ${esc(x)}"></td>`).join('')}<td><label class="chk"><input type="checkbox" data-mab="${s.id}" ${ab?'checked':''}> AB</label></td></tr>`}).join('')||`<tr><td colspan="9" class="mut">No students in this class yet.</td></tr>`}
+ </tbody></table></div>
+ <div class="row" style="margin-top:14px"><button class="btn" data-msave="1">Save marks</button><span class="sm mut">Enter moves to the next student. Leave a box empty if not written.</span></div>`:'<p class="mut" style="margin-top:12px">Choose at least one subject to show the marks register.</p>'}</div>`}
+function testView(t){const b=batchBy(t.bid),r=testRes(t);
+ return `<div class="card"><div class="head" style="margin-bottom:10px"><div><h2>${esc(t.exam)}</h2><div class="sm mut">${esc(b?.name)} · ${fmtD(t.date)} · ${MT_LABEL[t.type]} · out of ${t.max} per subject</div></div><div class="row"><button class="btn alt sm" data-mtest="">‹ All tests</button><button class="btn alt sm" data-medit="${esc(t.id)}">Edit marks</button></div></div>
+ <div class="grid g4"><div class="stat"><b>${r.avg??'—'}${r.avg!=null?'%':''}</b><span>class average</span></div><div class="stat"><b>${r.ok[0]?r.ok[0].p+'%':'—'}</b><span>${r.ok[0]?'Top: '+esc(r.ok[0].s.name):'highest'}</span></div><div class="stat y"><b>${r.ok.length}/${r.rows.length}</b><span>students appeared</span></div><div class="stat r"><b>${r.absent}</b><span>absent</span></div></div>
+ <div class="row" style="margin:14px 0"><button class="btn wa" data-mpdf="share">Share PDF to WhatsApp group</button><button class="btn alt" data-mpdf="dl">Download PDF</button><a class="btn alt" target="_blank" rel="noopener" href="${wa('',testMsg(t))}">Send summary text</a></div>
+ <div class="scroll"><table class="mres"><thead><tr><th>Rank</th><th>Student</th>${t.subjects.map(x=>`<th class="n">${esc(SHORT[x]||x)}</th>`).join('')}<th class="n">Total</th><th class="n">%</th></tr></thead><tbody>
+ ${r.rows.map(x=>`<tr><td class="n">${x.rank??'—'}</td><td><button class="link" data-sid="${x.s.id}">${esc(x.s.name)}</button><div class="sm mut">Roll ${x.s.roll}</div></td>${x.cells.map(c=>`<td class="n">${!c?'—':c.ab?'<span class="down">AB</span>':fmtN(c.score)}</td>`).join('')}<td class="n">${x.ab?'<span class="down">AB</span>':x.mx?fmtN(x.tot)+'/'+x.mx:'—'}</td><td class="n ${x.p!=null&&x.p<35?'down':''}"><b>${x.p??'—'}</b></td></tr>`).join('')}
+ <tr class="avgr"><td></td><td><b>Class average</b></td>${r.subAvg.map(a=>`<td class="n"><b>${a??'—'}</b></td>`).join('')}<td></td><td class="n"><b>${r.avg??'—'}</b></td></tr></tbody></table></div>
+ <pre class="msg" style="margin-top:14px">${esc(testMsg(t))}</pre>
+ <div class="row" style="margin-top:12px"><button class="btn red sm" data-mdel="${esc(t.id)}">${U.mdelAsk===t.id?'Tap again to delete this test':'Delete test'}</button></div></div>`}
+function boardView(){const st=S.students.filter(s=>mOf(s.id,'board').length);
+ const body=st.map(s=>{const bm=mOf(s.id,'board'),bp=boardPct(s.id);
+  return `<button class="li lb" data-prof="${s.id}" style="box-shadow:none;background:var(--pan);align-items:flex-start"><div class="av ${bp>=75?'':bp>=60?'y':'r'}">${bp??'—'}</div><div class="tx"><b>${esc(s.name)}</b><span>${esc(batchBy(s.batch)?.name||'')} · ${esc(bm[0].exam)}</span><span class="subs">${bm.map(m=>`<em>${esc(SHORT[m.subject]||m.subject)} <b>${m.score}</b></em>`).join('')}</span></div></button>`}).join('')||'<p class="mut">No board exam results yet.</p>';
+ return `<div class="card"><h3>Board exam results (Class 10 / 12 public exams)</h3>${body}<p class="sm mut" style="margin:10px 0 0">Tap a student to see details or add board results. To add for a new student, open them from Student search.</p></div><div id="prof">${U.prof?profile(U.prof):''}</div>`}
+V.marks=()=>{const tabs=`<div class="tabs2"><button class="${U.mt==='school'||U.mt==='board'?'':'on'}" data-mt="academy">Academy tests</button><button class="${U.mt==='school'?'on':''}" data-mt="school">School exams</button><button class="${U.mt==='board'?'on':''}" data-mt="board">Board results</button></div>`;
+ const head=`<div class="head"><div><h1>Marks</h1><p class="demo">Pick a class, name the test, choose the subjects and enter every student's marks on one page. Then share the marks list as a PDF in the WhatsApp group.</p></div><div class="row">${tabs}</div></div>`;
+ if(U.mt==='board')return head+boardView();
+ const type=U.mt==='school'?'school':'academy',bs=myBatches();if(!bs.length)return head+'<div class="card"><p class="mut">Add a class under Batches first.</p></div>';
+ const b=batchBy(U.mcb)||bs[0];U.mcb=b.id;const tests=testsOf(b.id,type);
+ const ctabs=`<div class="ctabs scroll" role="tablist" aria-label="Classes">${bs.map(x=>{const n=testsOf(x.id,type).length;return `<button role="tab" aria-selected="${x.id===b.id}" class="ct ${x.id===b.id?'on':''}" data-mcb="${x.id}"><b>${esc(x.name)}</b><span>${n} ${n===1?'test':'tests'} · ${stuOf(x.id).length} students</span></button>`}).join('')}</div>`;
+ let main;if(U.mdraft&&U.mdraft.type===type)main=testEditor(b,type);else{const t=U.mtest&&tests.find(x=>x.id===U.mtest);main=t?testView(t):testList(b,type,tests)}
+ return head+ctabs+main};
+function saveTest(){const D=U.mdraft,b=batchBy(U.mcb),type=D.type,name=(D.name||'').trim(),max=+D.max;
+ if(!name){toast('Enter the test name',1);$('#tName')?.focus();return}
+ if(!D.date){toast('Choose the test date',1);return}
+ if(!(max>0)){toast('Enter the marks out of',1);$('#tMax')?.focus();return}
+ if(!D.subjects.length){toast('Choose at least one subject',1);return}
+ const rows=[];let bad=null,n=0;
+ for(const s of stuOf(b.id)){if(D.ab[s.id]){for(const sub of D.subjects)rows.push({sid:s.id,subject:sub,score:0,ab:true});continue}
+  for(const sub of D.subjects){const raw=D.sc[s.id]?.[sub];if(raw===''||raw==null)continue;const v=+raw;if(!(v>=0)||v>max){bad=`${s.name}, ${sub}: ${raw} (max ${max})`;break}rows.push({sid:s.id,subject:sub,score:v});n++}
+  if(bad)break}
+ if(bad){toast('Check marks · '+bad,1);return}
+ if(!n){toast('Enter at least one mark',1);return}
+ const old=D.id?(testsOf(b.id,type).find(t=>t.id===D.id)?.marks||[]):[];const oldIds=new Set(old.map(m=>m.id));S.marks=S.marks.filter(m=>!oldIds.has(m.id));
+ const tid=D.id&&!D.id.includes('|')?D.id:uid('t');
+ for(const r of rows)S.marks.push({id:uid('m'),tid,sid:r.sid,type,exam:name,subject:r.subject,score:r.score,max,date:D.date,...(r.ab?{ab:true}:{})});
+ U.mtest=tid;U.mdraft=null;save();render();window.scrollTo({top:0});toast(`Marks saved · ${name}`)}
+
+/* ---------- PDF: marks list (no library) ---------- */
+const PDFW={r:'278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584'.split(',').map(Number),
+ b:'278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584'.split(',').map(Number)};
+const PDFMAP={'–':150,'—':151,'·':183,'•':149,'‘':145,'’':146,'“':147,'”':148,'✓':0};
+function pdfTxt(s){let o='';for(const ch of String(s??'')){const c=ch.codePointAt(0);if(ch==='₹'){o+='Rs.';continue}if(ch in PDFMAP){if(PDFMAP[ch])o+=String.fromCharCode(PDFMAP[ch]);continue}o+=(c>=32&&c<127)||(c>=160&&c<256)?ch:'?'}return o}
+function pdfW(t,sz,bold){const w=bold?PDFW.b:PDFW.r;let s=0;for(const ch of t){const c=ch.charCodeAt(0);s+=c>=32&&c<127?w[c-32]:c===183?278:556}return s*sz/1000}
+function pdfFit(s,sz,bold,max){let t=pdfTxt(s);if(pdfW(t,sz,bold)<=max)return t;while(t.length>1&&pdfW(t+'...',sz,bold)>max)t=t.slice(0,-1);return t+'...'}
+function jpegInfo(b){for(let i=2;i<b.length;){if(b[i]!==255){i++;continue}const m=b[i+1];if(m>=0xC0&&m<=0xC2)return{h:b[i+5]<<8|b[i+6],w:b[i+7]<<8|b[i+8],c:b[i+9]};i+=2+(b[i+2]<<8|b[i+3])}return null}
+function PDF(w,h){this.w=w;this.h=h;this.pages=[];this.page()}
+PDF.prototype={page(){this.c=[];this.pages.push(this.c)},
+ f:n=>(Math.round(n*100)/100).toString(),
+ col(c,stroke){return c.map(x=>this.f(x)).join(' ')+(stroke?' RG':' rg')},
+ text(x,y,t,sz,o={}){const s=pdfTxt(t),wd=pdfW(s,sz,o.b);const xx=o.a==='r'?x-wd:o.a==='c'?x-wd/2:x;
+  this.c.push(`BT ${this.col(o.c||[0.1,0.1,0.1])} /${o.b?'F2':'F1'} ${sz} Tf ${this.f(xx)} ${this.f(this.h-y)} Td (${s.replace(/[\\()]/g,m=>'\\'+m)}) Tj ET`)},
+ rect(x,y,w,h,fill){this.c.push(`${this.col(fill)} ${this.f(x)} ${this.f(this.h-y-h)} ${this.f(w)} ${this.f(h)} re f`)},
+ line(x1,y1,x2,y2,c,lw){this.c.push(`${this.col(c||[0.8,0.8,0.8],1)} ${lw||0.5} w ${this.f(x1)} ${this.f(this.h-y1)} m ${this.f(x2)} ${this.f(this.h-y2)} l S`)},
+ img(x,y,w,h){if(this.im)this.c.push(`q ${this.f(w)} 0 0 ${this.f(h)} ${this.f(x)} ${this.f(this.h-y-h)} cm /Im1 Do Q`)},
+ out(){const objs=[];const add=s=>{objs.push(s);return objs.length};
+  add('<< /Type /Catalog /Pages 2 0 R >>');add('');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  let imRef='';if(this.im){const i=this.im;const n=add(`<< /Type /XObject /Subtype /Image /Width ${i.w} /Height ${i.h} /ColorSpace /${i.c===1?'DeviceGray':i.c===4?'DeviceCMYK':'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${i.bin.length} >>\nstream\n${i.bin}\nendstream`);imRef=`/XObject << /Im1 ${n} 0 R >>`}
+  const kids=[];for(const c of this.pages){const body=c.join('\n');const cs=add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.w} ${this.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${imRef} >> /Contents ${cs} 0 R >>`))}
+  objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let s='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];objs.forEach((o,i)=>{off.push(s.length);s+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=s.length;s+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;return new Blob([u],{type:'application/pdf'})}};
+function marksPdf(t){const b=batchBy(t.bid),r=testRes(t),subs=t.subjects;const land=subs.length>5;const doc=new PDF(land?842:595,land?595:842);
+ try{const bin=atob(FORM_LOGO.split(',')[1]);const by=Uint8Array.from(bin,c=>c.charCodeAt(0));const ji=jpegInfo(by);if(ji)doc.im={...ji,bin}}catch(e){}
+ const W=doc.w,H=doc.h,M=34,G=[0.07,0.54,0.21],GL=[0.92,0.96,0.93],GR=[0.42,0.42,0.42],RED=[0.75,0.12,0.12];const st=S.settings;
+ const cw={rank:34,roll:38,tot:58,pc:42};const subW=Math.max(40,Math.min(64,(W-2*M-cw.rank-cw.roll-cw.tot-cw.pc-130)/Math.max(1,subs.length)));
+ const nameW=W-2*M-cw.rank-cw.roll-cw.tot-cw.pc-subW*subs.length;
+ const cols=[['Rank',cw.rank,'c'],['Roll',cw.roll,'c'],['Student name',nameW,'l'],...subs.map(x=>[SHORT[x]||x,subW,'c']),['Total',cw.tot,'c'],['%',cw.pc,'c']];
+ let pageNo=0;const pages=Math.max(1,Math.ceil((r.rows.length+1)/(Math.floor((H-250)/19))));
+ function header(){pageNo++;let y=M;
+  if(doc.im){const h=50,w=h*doc.im.w/doc.im.h;doc.img(M,y,w,h);var tx=M+w+12}else var tx=M;
+  doc.text(tx,y+20,'11:11 ACADEMY',19,{b:1,c:G});doc.text(tx,y+34,'The Institute of Quality Education',9.5,{c:GR});doc.text(tx,y+46,pdfFit(st.branches||'',9,0,W-tx-M-170),8.5,{c:GR});
+  doc.text(W-M,y+20,'Mobile: '+(st.mobiles||''),8.5,{a:'r',c:GR});doc.text(W-M,y+32,st.email||'',8.5,{a:'r',c:GR});
+  y+=60;doc.line(M,y,W-M,y,G,1.2);y+=8;
+  doc.rect(M,y,W-2*M,22,G);doc.text(W/2,y+15,(t.type==='school'?'SCHOOL EXAM':'ACADEMY TEST')+' - MARKS LIST',11.5,{b:1,c:[1,1,1],a:'c'});y+=34;
+  const info=[['Class',b?.name||''],['Test',t.exam],['Date',fmtD(t.date)],['Max marks',t.max+' per subject']];const iw=(W-2*M)/4;
+  info.forEach(([k,v],i)=>{doc.text(M+i*iw,y,k.toUpperCase(),7.5,{c:GR,b:1});doc.text(M+i*iw,y+13,pdfFit(v,10.5,1,iw-8),10.5,{b:1})});y+=24;
+  doc.text(M,y,'Subjects: '+subs.join(', '),9,{c:GR});y+=12;
+  return y}
+ function thead(y){doc.rect(M,y,W-2*M,20,G);let x=M;for(const[l,w,a]of cols){const s=pdfFit(l,8.5,1,w-6);doc.text(a==='l'?x+6:x+w/2,y+13.5,s,8.5,{b:1,c:[1,1,1],a:a==='l'?'':'c'});x+=w}return y+20}
+ function footer(){doc.line(M,H-M+4,W-M,H-M+4);doc.text(M,H-M+15,'Generated '+fmtD(TODAY)+' · 11:11 Academy ERP · Developed by Drift Media',7.5,{c:GR});doc.text(W-M,H-M+15,`Page ${pageNo} of ${pages}`,7.5,{c:GR,a:'r'})}
+ function row(y,cells,o={}){if(o.fill)doc.rect(M,y,W-2*M,19,o.fill);let x=M;cells.forEach((v,i)=>{const[,w,a]=cols[i];const red=o.red&&o.red[i];const s=pdfFit(v,9,o.b||i===2,w-8);doc.text(a==='l'?x+6:x+w/2,y+13,s,9,{b:o.b||i===2||i===cols.length-1,a:a==='l'?'':'c',c:red?RED:o.c});x+=w});doc.line(M,y+19,W-M,y+19,[0.85,0.85,0.85]);return y+19}
+ let y=thead(header());
+ r.rows.forEach((x,i)=>{if(y>H-M-40){footer();doc.page();y=thead(header())}
+  const cells=[x.rank??'-',x.s.roll,x.s.name,...x.cells.map(c=>!c?'-':c.ab?'AB':fmtN(c.score)),x.ab?'AB':x.mx?fmtN(x.tot)+'/'+x.mx:'-',x.p!=null?x.p:'-'];
+  const red={};x.cells.forEach((c,j)=>{if(c&&(c.ab||c.score<c.max*0.35))red[3+j]=1});if(x.ab)red[cols.length-2]=1;if(x.p!=null&&x.p<35)red[cols.length-1]=1;
+  y=row(y,cells,{fill:i%2?GL:null,red})});
+ if(y>H-M-80){footer();doc.page();y=thead(header())}
+ y=row(y,['','','Class average',...r.subAvg.map(a=>a??'-'),'',r.avg??'-'],{b:1,fill:[0.85,0.93,0.87]});
+ y+=18;doc.text(M,y,`Students: ${r.rows.length}   Appeared: ${r.ok.length}   Absent: ${r.absent}   Class average: ${r.avg??'-'}%`,9.5,{b:1});
+ if(r.ok.length){y+=14;doc.text(M,y,'Top scorers: '+r.ok.slice(0,3).map(x=>`${x.rank}. ${x.s.name} (${x.p}%)`).join('   '),9.5)}
+ y+=40;if(y<H-M-20){doc.line(W-M-150,y,W-M,y,[0.4,0.4,0.4]);doc.text(W-M-75,y+12,'Signature',8.5,{a:'c',c:GR})}
+ footer();
+ const name=`${(b?.name||'Class').replace(/[^A-Za-z0-9]+/g,'-')}_${t.exam.replace(/[^A-Za-z0-9]+/g,'-')}_${t.date}.pdf`.replace(/-+/g,'-');
+ return{blob:doc.out(),name}}
+function blobB64(blob){return new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(blob)})}
+function dlBlob(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function sharePdf(blob,name,text,dlOnly){
+ if(window.AndroidShare&&AndroidShare.sharePdf){try{const ok=AndroidShare.sharePdf(await blobB64(blob),name,dlOnly?'':text);if(ok)return;}catch(e){}toast('Could not open sharing',1);return}
+ if(!dlOnly){try{const f=new File([blob],name,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name,text});return}}catch(e){if(e&&e.name==='AbortError')return}}
+ try{dlBlob(blob,name);toast(dlOnly?'PDF downloaded':'PDF downloaded. Open the WhatsApp group and attach it.')}catch(e){window.open(URL.createObjectURL(blob),'_blank')}}
+
 /* ---------- Admissions ---------- */
 function admForm(pre){const p=pre||{};const sel=(id,opts,val)=>`<select id="${id}">${opts.map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
  const nextNo=p.admNo||('ADM-'+(Math.max(100,...S.students.map(x=>x.roll))+1));const bid=p.batch||S.batches[0]?.id;const b=batchBy(bid);
- const defSub=b?.subjects?.join(', ')||'';const cr=p.courses||[];
+ const defSub=subOrder(bid).join(', ');const fee0=p.fee??batchFee(b),opt0=p.payOpt==='Full'?'Full':'Part-wise',plan0=p.plan&&p.plan.length>1?p.plan:splitPlan(fee0,2,p.admDate||TODAY),parts0=Math.max(2,Math.min(6,plan0.length));const cr=p.courses||[];
  return `<div class="card" style="margin-bottom:16px"><div class="head" style="margin-bottom:6px"><h3>${p.id?'Edit '+esc(p.name):'New admission'}${p.enq?' · from enquiry':''}</h3><button class="btn alt sm" data-cancelform="1">Cancel</button></div>
  <p class="sm mut" style="margin:0 0 10px">Same order as the printed admission form. Numbers 1–16 match the paper form.</p>
  <form id="admF" class="form" data-edit="${p.id||''}" data-enq="${p.enq||''}">
   <div class="f"><label>1. Admission No</label><input value="${esc(nextNo)}" disabled></div>
   <div class="f"><label for="aName">2. Name of the pupil</label><input id="aName" required value="${esc(p.name||'')}"></div>
-  <div class="f"><label for="aBatch">3. Class (batch)</label><select id="aBatch">${S.batches.map(x=>`<option value="${x.id}" ${x.id===bid?'selected':''}>${esc(x.name)} · ${esc(x.time)}</option>`).join('')}</select></div>
-  <div class="f"><label for="aBoard">3. Board</label>${sel('aBoard',['CBSE','State Board','ICSE','Matriculation'],p.board||'CBSE')}</div>
+  <div class="f"><label for="aBatch">3. Class</label><select id="aBatch">${S.batches.map(x=>`<option value="${x.id}" ${x.id===bid?'selected':''}>${esc(x.name)} · ${esc(x.time)}</option>`).join('')}</select></div>
+  <div class="f"><label for="aBoard">3. Board</label>${sel('aBoard',BOARDS,BOARDS.includes(p.board)?p.board:boardOf(b))}</div>
   <div class="f" style="grid-column:span 2"><label for="aSchool">4. School with address</label><input id="aSchool" value="${esc(p.school||'')}"></div>
   <div class="f"><label for="aDob">5. Date of birth</label><input id="aDob" type="date" value="${esc(p.dob||'')}"></div>
   <div class="f"><label for="aGen">Gender</label>${sel('aGen',['Male','Female'],p.gender)}</div>
@@ -824,9 +984,12 @@ function admForm(pre){const p=pre||{};const sel=(id,opts,val)=>`<select id="${id
   <div class="f"><label for="aStruct">12. Structured date</label><input id="aStruct" type="date" value="${esc(p.structDate||'')}"></div>
   <div class="f"><label for="aRef">13. Reference</label><input id="aRef" value="${esc(p.reference||p.source||'')}" list="refl"><datalist id="refl">${SOURCES.map(x=>`<option>${x}</option>`).join('')}</datalist></div>
   <div class="f"><label for="aDate">14. Date of joining</label><input id="aDate" type="date" value="${esc(p.admDate||TODAY)}"></div>
-  <div class="f"><label for="aFee">15. Fees amount (₹)</label><input id="aFee" type="number" min="0" step="500" value="${p.fee??''}" placeholder="Batch default ${BATCH_FEE[bid]||''}"></div>
+  <div class="f"><label for="aFee">15. Fees amount (₹)</label><input id="aFee" type="number" min="0" step="500" value="${fee0}"></div>
   <div class="f"><label for="aAdmFee">16. Admission fees (₹), valid till ${esc(S.settings.admValid||'')}</label><input id="aAdmFee" type="number" min="0" step="100" value="${p.admFee??2000}"></div>
-  <div class="f"><label for="aPay">Payment option</label>${sel('aPay',['Two-Part','Full'],p.payOpt||'Two-Part')}</div>
+  <div class="f"><label for="aPay">Payment option</label>${sel('aPay',['Part-wise','Full'],opt0)}</div>
+  <div class="f" id="aPartsF" ${opt0==='Full'?'hidden':''}><label for="aParts">Number of parts</label><select id="aParts">${[2,3,4,5,6].map(n=>`<option ${n===parts0?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="f" style="grid-column:1/-1"><label>Fee structure · part-wise payment</label><div id="aPlanBox">${planBox(fee0,opt0,plan0)}</div></div>
+  ${p.id?'':`<div class="f"><label for="aPaid">Paid at admission (₹)</label><input id="aPaid" type="number" min="0" step="100" placeholder="0"></div><div class="f"><label for="aPMode">Payment mode</label><select id="aPMode"><option>UPI</option><option>Cash</option><option>Card</option><option>Bank transfer</option><option>Cheque</option></select></div>`}
   <div class="f"><label for="aBlood">Blood group</label>${sel('aBlood',['','O+','O-','A+','A-','B+','B-','AB+','AB-'],p.blood||'')}</div>
   <button class="btn" type="submit">${p.id?'Save changes':'Admit student'}</button>
  </form></div>`}
@@ -905,7 +1068,7 @@ V.emp=()=>{const sa=S.staffAtt[TODAY]||{};const lim=new Date();lim.setDate(lim.g
   <div class="kvs">${kv('Subject',s.subject)}${kv('Phone',s.phone?'+91 '+s.phone:'')}${kv('Qualification',s.qual)}${kv('Joined',s.doj?fmtD(s.doj):'')}${kv('Monthly salary',s.salary?inr(s.salary):'')}${kv('Batches',S.batches.filter(b=>b.staffId===s.id).map(b=>b.name).join(', '))}</div>
   <div class="row" style="margin-top:10px"><a class="btn sm wa" target="_blank" rel="noopener" href="${wa(s.phone,'Hi '+s.name.split(' ')[0]+',\n')}">WhatsApp</a>${s.id!==U.user?`<button class="btn sm alt" data-delstaff="${s.id}">Remove</button>`:''}</div></div>`}).join('')}</div>`};
 
-const TAB_NAMES={dash:'Today',search:'Student search',stud:'Student attendance',close:'Class finished',adm:'Admissions',fees:'Fees',enq:'Enquiries',marks:'Marks',emp:'Employees',rep:'Reports',dir:'Batches',set:'Settings',form:'Admission form',users:'Users & logins'};
+const TAB_NAMES={dash:'Today',search:'Student search',stud:'Student attendance',close:'Class finished',adm:'Admissions',fees:'Fees',enq:'Enquiries',marks:'Marks',emp:'Employees',rep:'Reports',dir:'Classes',set:'Settings',form:'Admission form',users:'Users & logins'};
 const ROLE_TABS={Admin:['dash','search','stud','close','adm','fees','enq','marks','emp','rep','dir','set','form']};
 const ROLE_INFO={Admin:'Everything. Only the admin uses the app.'};
 const tabsFor=()=>ME&&ME.role==='super_admin'?[...ROLE_TABS.Admin,'users']:ROLE_TABS.Admin;
@@ -916,7 +1079,7 @@ function render(){
  $('#meIni').textContent=ini(me().name);
  $('#moreGrid').innerHTML=TILES.filter(t=>tabsFor().includes(t[0])&&!['stud','search','close'].includes(t[0])).map(tileHtml).join('');
  for(const b of document.querySelectorAll('#nav button')){const v=b.dataset.v;b.setAttribute('aria-current',v?v===U.v:!['dash','stud','search','close'].includes(U.v));if(v)b.classList.toggle('hide',!tabsFor().includes(v))}
- const NAV=[['Daily'],['dash','home','Dashboard'],['search','search','Student search'],['stud','users','Student attendance'],['close','clock','Class finished'],['Office'],['adm','plus','Admissions'],['fees','rupee','Fees'],['enq','phone','Enquiries'],['emp','id','Employees'],['Academics'],['marks','book','Marks'],['rep','chart','Reports'],['dir','layers','Batches'],['set','gear','Settings'],['users','plus','Users & logins']];
+ const NAV=[['Daily'],['dash','home','Dashboard'],['search','search','Student search'],['stud','users','Student attendance'],['close','clock','Class finished'],['Office'],['adm','plus','Admissions'],['fees','rupee','Fees'],['enq','phone','Enquiries'],['emp','id','Employees'],['Academics'],['marks','book','Marks'],['rep','chart','Reports'],['dir','layers','Classes'],['set','gear','Settings'],['users','plus','Users & logins']];
  const navs=NAV.filter(n=>n.length===1||tabsFor().includes(n[0]));
  $('#snav').innerHTML=navs.filter((n,i)=>n.length>1||(navs[i+1]&&navs[i+1].length>1)).map(n=>n.length===1?`<div class="sgl">${n[0]}</div>`:`<button class="sn" data-v="${n[0]}" aria-current="${n[0]===U.v}">${ico(n[1])}${n[2]}</button>`).join('');
  $('#sIni').textContent=ini(me().name);$('#sName').textContent=me().name;$('#sRole').textContent=ME?ROLE_LABEL[ME.role]:'Administrator';{const w=$('#who');if(w)w.innerHTML=ME?`Signed in as <b>${esc(ME.name||ME.email)}</b> · ${ROLE_LABEL[ME.role]} <button class="link" data-logout="1" style="margin-left:6px">Log out</button>`:'Signed in as <b>Admin</b> · 11:11 Academy';}
@@ -946,7 +1109,7 @@ document.addEventListener('click',e=>{
  if(d.editstu){U.admForm=true;U.admPre=d.editstu;U.lastAdm=null;go('adm');return}
  if(d.newenq){U.enqForm=true;render();return}
  if(d.newemp){U.empForm=true;render();return}
- if(d.cancelform){U.admForm=U.enqForm=U.empForm=false;U.admPre=null;render();return}
+ if(d.cancelform){U.admForm=U.enqForm=U.empForm=U.clsForm=false;U.admPre=null;render();return}
  if(d.form){U.formSid=d.form;go('form');return}
  if(d.print){try{window.print()}catch(err){toast('Printing is not available here',1)}return}
  if(d.go){go(d.go);return}
@@ -960,7 +1123,16 @@ document.addEventListener('click',e=>{
  if(d.fin){const r=S.stuAtt[TODAY][d.fin];const v=($('#ct-'+d.fin)?.value||'18:30').split(':').map(Number);r.closedAt=at(TODAY,v[0],v[1]);
   const n=stuOf(d.fin).filter(s=>r.marks[s.id]==='P').length;save();render();toast(`${n} students clocked out at ${fmtT(r.closedAt)}`);return}
  if(d.unfin){S.stuAtt[TODAY][d.unfin].closedAt=null;save();render();return}
- if(d.mt){U.mt=d.mt;render();return}
+ if(d.mt){U.mt=d.mt;U.mdraft=null;U.mtest=null;render();return}
+ if(d.newcls){U.clsForm=true;render();return}
+ if(d.mcb){U.mcb=d.mcb;U.mdraft=null;U.mtest=null;U.mdelAsk=null;render();return}
+ if(d.newtest){U.mdraft=newDraft(batchBy(U.mcb),U.mt==='school'?'school':'academy');U.mtest=null;render();setTimeout(()=>$('#tName')?.focus(),60);return}
+ if(d.mtest!==undefined){U.mtest=d.mtest||null;U.mdraft=null;U.mdelAsk=null;render();window.scrollTo({top:0});return}
+ if(d.medit){const ty=U.mt==='school'?'school':'academy',tt=testsOf(U.mcb,ty).find(x=>x.id===d.medit);if(tt){U.mdraft=newDraft(batchBy(U.mcb),ty,tt);render()}return}
+ if(d.mcancel){U.mdraft=null;render();return}
+ if(d.msave){saveTest();return}
+ if(d.mpdf){const ty=U.mt==='school'?'school':'academy',tt=testsOf(U.mcb,ty).find(x=>x.id===U.mtest);if(!tt)return;try{const{blob,name}=marksPdf(tt);sharePdf(blob,name,testMsg(tt),d.mpdf==='dl')}catch(err){console.error(err);toast('Could not make the PDF',1)}return}
+ if(d.mdel){if(U.mdelAsk!==d.mdel){U.mdelAsk=d.mdel;render();return}const ty=U.mt==='school'?'school':'academy',tt=testsOf(U.mcb,ty).find(x=>x.id===d.mdel);if(tt){const ids=new Set(tt.marks.map(m=>m.id));S.marks=S.marks.filter(m=>!ids.has(m.id))}U.mdelAsk=null;U.mtest=null;save();render();toast('Test deleted');return}
  if(d.rt){U.rt=d.rt;render();return}
  if(d.prof!=null){U.prof=d.prof||null;render();if(U.prof)$('#prof')?.scrollIntoView({behavior:'smooth'});return}
  if(d.delstu){S.students=S.students.filter(s=>s.id!==d.delstu);save();render();toast('Student removed');return}
@@ -970,6 +1142,12 @@ document.addEventListener('click',e=>{
 function fallbackCopy(txt){const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();toast(ok?'Message copied':'Select the message text and copy it',!ok)}
 
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='aPay'||t.id==='aParts'||t.id==='aDate'){refreshPlan();return}
+ if(t.id==='aBatch'){const b=batchBy(t.value);if(b){$('#aBoard').value=boardOf(b);$('#aSubj').value=subOrder(b.id).join(', ');if(!$('#admF').dataset.edit)$('#aFee').value=batchFee(b)}refreshPlan();return}
+ if(t.id==='aBoard'){$('#aSubj').value=subjFor(gradeOf(batchBy($('#aBatch').value)),t.value).join(', ');return}
+ if(t.dataset.tsub&&U.mdraft){const D=U.mdraft,on=new Set(D.subjects);t.checked?on.add(t.dataset.tsub):on.delete(t.dataset.tsub);D.subjects=subOrder(U.mcb).filter(x=>on.has(x));render();return}
+ if(t.dataset.mab&&U.mdraft){U.mdraft.ab[t.dataset.mab]=t.checked;render();return}
+ if(t.id==='tMax'&&U.mdraft){U.mdraft.max=t.value;render();return}
  if(t.id==='user'){$('#sheet').hidden=true;U.user=t.value;U.batch=null;U.draft=null;U.loc=null;try{localStorage.setItem(KEY+'-user',U.user)}catch(err){}render();return}
  if(t.id==='bsel'){U.batch=t.value;U.draft=null;render();return}
  if(t.id==='adate'){U.date=t.value||TODAY;U.draft=null;render();return}
@@ -984,13 +1162,32 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='pStu'){U.fsid=t.value;U.lastPay=null;render();return}
  if(t.dataset.assign){batchBy(t.dataset.assign).staffId=t.value;save();render();toast('Staff assigned');return}
 });
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.classList.contains('pAmt')){const el=$('#planTot');if(el){const tot=readPlan().reduce((a,x)=>a+x.amt,0),fee=admFeeNow();el.className='sm '+(tot===fee?'mut':'down');el.innerHTML=`Total of parts: <b>${inr(tot)}</b> of ${inr(fee)}${tot===fee?' ✓':' · must match the fees amount'}`}return}
+ if(t.id==='aFee'){refreshPlan();return}
+ const D=U.mdraft;if(!D)return;
+ if(t.dataset.ms){(D.sc[t.dataset.ms]??={})[t.dataset.msub]=t.value;t.classList.toggle('bad',t.value!==''&&(+t.value>+D.max||+t.value<0));return}
+ if(t.id==='tName'){D.name=t.value;return}
+ if(t.id==='tDate'){D.date=t.value;return}
+ if(t.id==='tMax'){D.max=t.value;return}
+});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.classList||!t.classList.contains('mi'))return;e.preventDefault();
+ const col=[...document.querySelectorAll('.mi:not([disabled])')].filter(x=>x.dataset.msub===t.dataset.msub);const nx=col[col.indexOf(t)+1];
+ if(nx){nx.focus();nx.select&&nx.select();return}const subs=[...new Set([...document.querySelectorAll('.mi')].map(x=>x.dataset.msub))];const nxt=subs[subs.indexOf(t.dataset.msub)+1];
+ const f=nxt&&[...document.querySelectorAll('.mi:not([disabled])')].find(x=>x.dataset.msub===nxt);if(f){f.focus();f.select&&f.select()}else t.blur()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=id=>$('#'+id).value.trim();
+ if(f.id==='clsF'){const g=+v('cG'),bd=v('cB'),sec=v('cSec'),tm=v('cT');const name=`Grade ${g} ${bd}`+(sec?` (${sec})`:'');if(S.batches.some(b=>b.name===name)){toast('This class already exists. Add a section name.',1);return}
+  if(!/\d/.test(tm)){toast('Enter the timing, e.g. 4:30 – 6:30 PM',1);return}
+  S.batches.push({id:'B'+uid(''),name,grade:g,board:bd,staffId:v('cS'),time:tm,subjects:subjFor(g,bd),fee:+v('cF')||0});U.clsForm=false;save();render();toast(name+' added');return}
  if(f.id==='srchF'||f.id==='topSearch'){doSearch(f.id==='srchF'?v('q'):v('tq'));if(f.id==='topSearch')$('#tq').value='';return}
  if(f.id==='admF'){const ed=f.dataset.edit,bid=v('aBatch');const dig=x=>x.replace(/\D/g,'').slice(-10);const courses=[$('#aNeet').checked&&'NEET',$('#aJee').checked&&'JEE'].filter(Boolean);
-  const data={name:v('aName'),gender:v('aGen'),dob:v('aDob'),batch:bid,board:v('aBoard'),school:v('aSchool'),admDate:v('aDate')||TODAY,father:v('aFather'),fatherPhone:dig(v('aFph')),mother:v('aMother'),motherPhone:dig(v('aMph')),parent:v('aFather')||v('aMother')||'Parent',phone:dig(v('aPhone')),alt:dig(v('aMph')),blood:v('aBlood'),reference:v('aRef'),source:SOURCES.includes(v('aRef'))?v('aRef'):'Referral',addr:v('aAddr'),subjects:v('aSubj'),courses,structDate:v('aStruct'),fee:+v('aFee')||BATCH_FEE[bid]||0,admFee:+v('aAdmFee')||0,payOpt:v('aPay'),cls:(batchBy(bid)?.name||'').replace(/ CBSE$/,'')};
+  const data={name:v('aName'),gender:v('aGen'),dob:v('aDob'),batch:bid,board:v('aBoard'),school:v('aSchool'),admDate:v('aDate')||TODAY,father:v('aFather'),fatherPhone:dig(v('aFph')),mother:v('aMother'),motherPhone:dig(v('aMph')),parent:v('aFather')||v('aMother')||'Parent',phone:dig(v('aPhone')),alt:dig(v('aMph')),blood:v('aBlood'),reference:v('aRef'),source:SOURCES.includes(v('aRef'))?v('aRef'):'Referral',addr:v('aAddr'),subjects:v('aSubj'),courses,structDate:v('aStruct'),fee:+v('aFee')||batchFee(batchBy(bid)),admFee:+v('aAdmFee')||0,payOpt:v('aPay'),cls:'Grade '+gradeOf(batchBy(bid))};
+  data.plan=data.payOpt==='Full'?[{l:'Full payment',amt:data.fee,due:data.admDate}]:readPlan();
+  if(data.payOpt!=='Full'){const tot=data.plan.reduce((a,x)=>a+x.amt,0);if(tot!==data.fee){toast(`Parts add up to ${inr(tot)}, but the fees amount is ${inr(data.fee)}`,1);return}if(data.plan.some(x=>!(x.amt>0))){toast('Every part needs an amount',1);return}}
   if(ed){Object.assign(stuBy(ed),data);U.admForm=false;U.admPre=null;save();U.sid=ed;go('search');toast('Student updated');return}
   const roll=Math.max(100,...S.students.map(x=>x.roll))+1;const st={id:'T'+roll+uid(''),roll,admNo:'ADM-'+roll,bioId:2000+roll,...data};S.students.push(st);
   if(f.dataset.enq){const e=S.enquiries.find(x=>x.id===f.dataset.enq);if(e)e.status='Joined'}
+  const paidNow=+($('#aPaid')?.value)||0;if(paidNow>0){let n=S.fees.length+1,rc='R-'+String(n).padStart(4,'0');while(S.fees.some(x=>x.rcpt===rc))rc='R-'+String(++n).padStart(4,'0');S.fees.push({id:uid('f'),rcpt:rc,sid:st.id,amount:paidNow,date:st.admDate,mode:$('#aPMode').value})}
   U.admForm=false;U.admPre=null;U.lastAdm=st.id;save();render();window.scrollTo({top:0});toast(`${st.name} admitted · ${st.admNo}`);return}
  if(f.id==='payF'){const sid=v('pStu'),amt=+v('pAmt');if(!(amt>0)){toast('Enter an amount',1);return}const n=S.fees.length+1;let rc='R-'+String(n).padStart(4,'0');while(S.fees.some(x=>x.rcpt===rc))rc='R-'+String(Math.floor(Math.random()*9000)+1000);
   const p={id:uid('f'),rcpt:rc,sid,amount:amt,date:v('pDate')||TODAY,mode:v('pMode')};S.fees.push(p);U.fsid=sid;U.lastPay=p.id;save();render();toast(`${inr(amt)} saved · ${rc}`);return}
