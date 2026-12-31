@@ -337,6 +337,7 @@ table.plan{width:100%;max-width:560px}table.plan td:first-child{white-space:nowr
 .botsend{min-height:46px}
 @media (min-width:900px){.botfab{bottom:24px;right:24px}.botpanel{left:auto;right:24px;bottom:96px;width:400px;height:min(70vh,620px);border-radius:20px}}
 @media print{.botfab,.botpanel{display:none!important}}
+.btab{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.btab th,.btab td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.btab th:first-child,.btab td:first-child{text-align:left}.btab th{color:var(--mut);font-weight:600}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
 <nav class="tabbar" id="nav" aria-label="Main">
@@ -1428,6 +1429,7 @@ function botNums(t){const w=t.split(/\s+/),out=[];let i=0;
  return out.join(' ')}
 function botNorm(raw){let t=' '+String(raw||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9\s:-]/g,' ')+' ';
  t=t.replace(/\b(\d+)(st|nd|rd|th)\b/g,'$1');for(const[k,v]of Object.entries(ORDW))t=t.replace(new RegExp('\\b'+k+'\\b','g'),' '+v+' ');
+ t=t.replace(/\b(glass|glasses|clas|klass|cl ass)\b/g,'class').replace(/\b(grades)\b/g,'grade').replace(/\b(anser|ansar|answer|absents|absence|absences|absentees|absentee|apsent|absant|leaves)\b/g,'absent').replace(/\b(fess|fee s|feez|fis)\b/g,'fees').replace(/\bmarx\b/g,'marks').replace(/\bmost\b/g,'more');
  t=botNums(t.replace(/\s+/g,' ').trim());
  t=t.replace(/\b(a\s?d\s?m|adam|adm|edm|admin no|admission number|admission no|admission)\s*[-:]?\s*(\d+)/g,'adm $2').replace(/\badm-(\d+)/g,'adm $1');
  const nm=botName().toLowerCase();t=t.replace(new RegExp('^(hey|hi|ok|okay|hello)\\s+('+nm.replace(/[^a-z0-9 ]/g,'')+'|bot|board|boat|bart)\\b[,\\s]*'),'').trim();
@@ -1453,8 +1455,12 @@ function botAnswer(raw){BOT.acts=BOT.acts.slice(-200);const t=botNorm(raw);
  if(!t||/^(help|what can you do|commands|hi|hello|hey)$/.test(t)||/\bhelp\b|what can you do/.test(t))return{say:'Here is what I can do.',html:botHelp()};
  // navigation
  if(/\b(new admission|add (a )?(new )?student|admit)\b/.test(t)){go('adm');U.admForm=true;U.admPre=null;render();return{say:'Opening a new admission form.',html:'Opened a new admission form.',close:1}}
+ if(/\b(mark|take|put|enter)\s+(the\s+)?attendance\b/.test(t)){const c=botClass(t);if(c&&c[0])U.batch=c[0].id;go('stud');return{say:'Opening attendance'+(c&&c[0]?' for '+c[0].name:'')+'.',html:`Opened <b>Student attendance</b>${c&&c[0]?' for '+esc(c[0].name):''}.`,close:1}}
  const nav=t.match(/^(open|go to|goto|show me the|take me to|show)\s+(the\s+)?(.+?)( page| screen| tab)?$/);
  if(nav&&!/\badm \d+|\d{3}/.test(t)){const hit=NAVW.find(([,re])=>re.test(nav[3]));if(hit&&!/(absent|pending|due|top|toppers?|of |for )/.test(nav[3])){go(hit[0]);const lb=NAVL[hit[0]]||hit[0];return{say:'Opening '+lb+'.',html:`Opened <b>${esc(lb)}</b>.`,close:1}}}
+
+ // which class has more/less ...
+ if(/\b(which|what)\s+(class|grade|batch)(es)?\b|\bclass wise\b|\bcompare (the )?classes\b|\b(class|grade) with (the )?(more|less|least|highest|lowest)\b/.test(t)){const res=botCompare(t);if(res)return res}
  const cls=botClass(t);
  // one student
  const who=botStudent(t);
@@ -1499,7 +1505,44 @@ function botAnswer(raw){BOT.acts=BOT.acts.slice(-200);const t=botNorm(raw);
  if(/enquir|inquir/.test(t)){const op=S.enquiries.filter(e=>e.status!=='Joined'&&e.status!=='Not interested');return{say:`${op.length} open enquiries.`,html:`<b>${op.length} open enquiries</b>${op.slice(0,6).map(e=>`<div class="brow"><span><b>${esc(e.name)}</b><br><small>${esc(e.cls||'')} · ${esc(e.status)}</small></span>${e.phone?botLink('WhatsApp',wa(e.phone,'Hello from 11:11 Academy.'),'wa'):''}</div>`).join('')}<div class="row">${botAct('Open enquiries',()=>go('enq'))}</div>`}}
  if(cls&&cls.length)return{say:`${cls[0].name} has ${stuOf(cls[0].id).length} students.`,html:cls.map(b=>`<div class="bcard"><b>${esc(b.name)}</b><span>${stuOf(b.id).length} students · ${esc(b.time)}</span><div class="row">${botAct('Mark attendance',()=>{U.batch=b.id;go('stud')})}${botAct('Marks',()=>{U.mt='academy';U.mcb=b.id;U.mtest=null;U.mdraft=null;go('marks')})}</div></div>`).join('')};
  return{say:"Sorry, I didn't get that.",html:`Sorry, I didn't understand <i>"${esc(raw)}"</i>.`+botHelp(true)}}
-function botHelp(short){const ex=['Show ADM 105','Fees of ADM 103','Attendance of Aarav','Who is absent today?','Fees pending in Grade 10','Top scorers in Grade 12','How many students?','Open marks','New admission'];
+
+
+function botOverview(){const bs=myBatches();const lim=new Date();lim.setDate(lim.getDate()-30);const from=ymd(lim);const days=Object.keys(S.stuAtt).filter(d=>d>=from&&d<=TODAY);
+ const rows=bs.map(b=>{const st=stuOf(b.id);let ab=0,pr=0,tot=0;for(const d of days){const r=S.stuAtt[d]?.[b.id];if(!r)continue;for(const s of st){const m=r.marks[s.id];if(!m)continue;tot++;m==='A'?ab++:pr++}}
+  const od=st.reduce((a,s)=>a+feeInfo(s).overdue,0);const tt=testsOf(b.id,'academy')[0];return{b,n:st.length,att:tot?Math.round(pr*1000/tot)/10:null,ab,od,avg:tt?testRes(tt).avg:null}});
+ return{say:`Here is a comparison of ${rows.length} classes.`,html:`<b>Class comparison · last 30 days</b><div class="scroll"><table class="btab"><thead><tr><th>Class</th><th>Students</th><th>Attend.</th><th>Absent</th><th>Overdue</th><th>Test avg</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.b.name)}</td><td>${r.n}</td><td>${r.att??'—'}%</td><td>${r.ab}</td><td>${inr(r.od)}</td><td>${r.avg??'—'}%</td></tr>`).join('')}</tbody></table></div><p class="sm mut">Ask e.g. "which class has more absentees?" or "which class has more fees pending?"</p>`}}
+function botCompare(t){const bs=myBatches();if(!bs.length)return null;const low=/\b(less|least|lowest|fewer|fewest|minimum|min|worst|poor|weak|bad)\b/.test(t);
+ const lim=new Date();lim.setDate(lim.getDate()-30);const today=/\btoday\b/.test(t),week=/\bweek\b/.test(t),month=/\bmonth\b/.test(t);
+ let metric='absent';
+ if(/\bfees?\b|pending|\bdues?\b|overdue|balance|unpaid|not paid/.test(t))metric='fees';
+ else if(/\blate\b|latecomer/.test(t))metric='late';
+ else if(/\babsent\b|not come|didnt come|leave/.test(t))metric='absent';
+ else if(/attendance|present|regular/.test(t))metric='att';
+ else if(/marks?|score|result|perform|topper|rank|average|test|exam|best|good/.test(t))metric='marks';
+ else if(/students|strength|admission|kids|children|size|big|large|small/.test(t))metric='count';
+ else if(/enquir|inquir/.test(t))metric='enq';
+ if(metric==='absent'&&!/\babsent\b|not come|didnt come|leave/.test(t))return botOverview();
+ const from=today?TODAY:week?ymd(new Date(Date.now()-6*864e5)):ymd(lim);const span=today?'today':week?'in the last 7 days':'in the last 30 days';
+ const days=Object.keys(S.stuAtt).filter(d=>d>=from&&d<=TODAY);
+ const rows=bs.map(b=>{const st=stuOf(b.id);let v=0,sub='',pc=null;
+  if(metric==='absent'||metric==='late'||metric==='att'){let ab=0,lt=0,pr=0,tot=0;for(const d of days){const r=S.stuAtt[d]?.[b.id];if(!r)continue;for(const s of st){const m=r.marks[s.id];if(!m)continue;tot++;if(m==='A')ab++;else{pr++;if(isLateT(b,r.times?.[s.id]))lt++}}}
+   if(metric==='absent'){v=ab;pc=tot?Math.round(ab*1000/tot)/10:0;sub=`${ab} absence${ab===1?'':'s'} · ${pc}% of marked`}else if(metric==='late'){v=lt;pc=tot?Math.round(lt*1000/tot)/10:0;sub=`${lt} late arrival${lt===1?'':'s'} · ${pc}%`}else{pc=tot?Math.round(pr*1000/tot)/10:null;v=pc??-1;sub=pc==null?'not marked':`${pc}% present`}}
+  else if(metric==='fees'){const od=st.map(s=>feeInfo(s).overdue).filter(x=>x>0);v=od.reduce((a,x)=>a+x,0);sub=`${inr(v)} overdue · ${od.length} students`}
+  else if(metric==='marks'){const tt=testsOf(b.id,'academy')[0];const r=tt&&testRes(tt);v=r&&r.avg!=null?r.avg:-1;sub=tt?`${r.avg??'—'}% average · ${tt.exam}`:'no tests'}
+  else if(metric==='enq'){v=S.enquiries.filter(e=>e.cls===b.name&&e.status!=='Joined'&&e.status!=='Not interested').length;sub=`${v} open enquiries`}
+  else{v=st.length;sub=`${v} students`}
+  return{b,v,sub,pc}});
+ const valid=rows.filter(r=>r.v>=0);if(!valid.length)return{say:'There is no data to compare yet.',html:'No data to compare yet.'};
+ // absent/late compare by rate when class sizes differ
+ const key=r=>(metric==='absent'||metric==='late')?(r.pc??0)*1000+r.v:r.v;
+ valid.sort((a,b)=>key(b)-key(a));if(low)valid.reverse();const top=valid[0];
+ const label={absent:'absentees',late:'late arrivals',att:'attendance',fees:'overdue fees',marks:'test average',count:'students',enq:'open enquiries'}[metric];
+ const word=low?(metric==='att'||metric==='marks'?'the lowest':'the fewest'):(metric==='att'||metric==='marks'?'the highest':'the most');
+ const tie=valid.length>1&&key(valid[1])===key(top);
+ if(!low&&top.v===0&&(metric==='absent'||metric==='late'||metric==='fees'))return{say:`No class has any ${label} ${metric==='fees'?'right now':span}.`,html:`No ${esc(label)} ${metric==='fees'?'right now':esc(span)} in any class.`};
+ const tied=valid.filter(r=>key(r)===key(top)).map(r=>r.b.name);const say=tie?`${tied.slice(0,-1).join(', ')} and ${tied.at(-1)} are tied for ${word} ${label} (${top.sub}).`:`${top.b.name} has ${word} ${label}${metric==='fees'||metric==='count'||metric==='marks'?'':' '+span}: ${top.sub}.`;
+ return{say,html:`<b>${esc(say)}</b><div class="bkv">${valid.map((r,i)=>`<i>${i+1}. ${esc(r.b.name)}</i><em${i===0?' style="color:#128a35"':''}>${esc(r.sub)}</em>`).join('')}</div><p class="sm mut">${metric==='absent'||metric==='late'?'Ranked by percentage, so small and large classes compare fairly.':''}</p><div class="row">${botAct(metric==='fees'?'Open fees':metric==='marks'?'Open marks':metric==='count'||metric==='enq'?'Open classes':'Open reports',()=>go(metric==='fees'?'fees':metric==='marks'?'marks':metric==='count'?'dir':metric==='enq'?'enq':'rep'))}</div>`}}
+function botHelp(short){const ex=['Show ADM 105','Fees of ADM 103','Attendance of Aarav','Who is absent today?','Which class has more absentees?','Which class has more fees pending?','Top scorers in Grade 12','Which class scored best?','How many students?','New admission'];
  return `${short?'<p class="sm mut">Try one of these:</p>':`<p>Say <b>"Hey ${esc(botName())}"</b> or tap the mic, then ask. For example:</p>`}<div class="bchips">${ex.map(x=>`<button type="button" class="bchip" data-bq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
 function botRender(){const el=document.getElementById('botLog');if(!el)return;el.innerHTML=BOT.msgs.map(m=>m.me?`<div class="bmsg me">${esc(m.text)}</div>`:`<div class="bmsg">${m.html}</div>`).join('');el.scrollTop=el.scrollHeight;
  const t=document.getElementById('botTitle');if(t)t.textContent='Hey '+botName();}
