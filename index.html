@@ -1432,7 +1432,7 @@ function botNorm(raw){let t=' '+String(raw||'').toLowerCase().replace(/[’']/g,
  t=t.replace(/\b(glass|glasses|clas|klass|cl ass)\b/g,'class').replace(/\b(grades)\b/g,'grade').replace(/\b(anser|ansar|answer|absents|absence|absences|absentees|absentee|apsent|absant|leaves)\b/g,'absent').replace(/\b(fess|fee s|feez|fis)\b/g,'fees').replace(/\bmarx\b/g,'marks').replace(/\bmost\b/g,'more');
  t=botNums(t.replace(/\s+/g,' ').trim());
  t=t.replace(/\b(a\s?d\s?m|adam|adm|edm|admin no|admission number|admission no|admission)\s*[-:]?\s*(\d+)/g,'adm $2').replace(/\badm-(\d+)/g,'adm $1');
- const nm=botName().toLowerCase();t=t.replace(new RegExp('^(hey|hi|ok|okay|hello)\\s+('+nm.replace(/[^a-z0-9 ]/g,'')+'|bot|board|boat|bart)\\b[,\\s]*'),'').trim();
+ const nm=botName().toLowerCase();t=t.replace(new RegExp('^(hey|hi|ok|okay|hello|hay|he|a)\\s+('+nm.replace(/[^a-z0-9 ]/g,'')+'|bot|bots|board|boat|bart|but|bought)\\b[,\\s]*'),'').trim();
  return t}
 function botClass(t){let g=null,m=t.match(/\b(?:grade|class|std|standard)\s*(\d{1,2})\b/)||t.match(/\b(\d{1,2})\s*(?:grade|class|std|standard)\b/);if(m)g=+m[1];
  if(!g)return null;const st=/\bstate\b/.test(t),cb=/\bcbse\b|\bc b s e\b/.test(t);
@@ -1552,8 +1552,13 @@ function botAsk(text,voice){text=String(text||'').trim();if(!text)return;BOT.msg
  if(a.close&&window.innerWidth<900){setTimeout(()=>{botShow(false);toast(a.say)},350)}}
 function botShow(on){BOT.open=on;const p=document.getElementById('botPanel');if(!p)return;p.hidden=!on;document.getElementById('botFab').setAttribute('aria-expanded',on);if(on){if(!BOT.msgs.length)BOT.msgs.push({html:`Hi, I'm <b>${esc(botName())}</b>, your 11:11 Academy assistant.`+botHelp()});botRender();setTimeout(()=>{if(window.innerWidth>=900)document.getElementById('botIn')?.focus()},50)}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const NATIVE_HANDS=!!(window.AndroidShare&&AndroidShare.hands);
+const botWake=()=>new RegExp('\\b(hey|hi|ok|okay|hello|hay|he|a)\\s+('+botName().toLowerCase().replace(/[^a-z0-9 ]/g,'')+'|bot|bots|boat|board|bart|but|bought|bot\\.)\\b','i');
+function botHeard(s){if(BOT.await&&Date.now()<BOT.await){BOT.await=0;botAsk(s,true);return}const m=String(s||'').match(botWake());if(!m)return;const rest=s.slice(m.index+m[0].length).replace(/^[\s,.]+/,'');botShow(true);if(rest.length>2)botAsk(rest,true);else{BOT.await=Date.now()+9000;BOT.msgs.push({html:'Listening… say your question.'});botRender();toast('Listening… say your question')}}
+window.__botHear=t=>botHeard(t);
+window.__botHandsDenied=()=>{BOT.hands=false;const sw=document.getElementById('botHands');if(sw)sw.checked=false;try{localStorage.setItem('academy1111-bothands','0')}catch(e){}botMicState(false);toast('Allow microphone access for hands-free',1)};
 function botMicState(on){BOT.listening=on;const b=document.getElementById('botMic');if(b){b.classList.toggle('on',on);b.setAttribute('aria-label',on?'Listening…':'Speak')}const f=document.getElementById('botFab');if(f)f.classList.toggle('live',on||BOT.hands)}
-function botListen(){if(window.AndroidShare&&AndroidShare.listen){botShow(true);if(!AndroidShare.listen())toast('Voice typing is not available on this phone',1);return}
+function botListen(){if(window.AndroidShare&&AndroidShare.listen){botShow(true);if(BOT.hands&&NATIVE_HANDS){BOT.handsWas=true;try{AndroidShare.hands(false)}catch(e){}}if(!AndroidShare.listen()){toast('Voice typing is not available on this phone',1);if(BOT.handsWas){BOT.handsWas=false;try{AndroidShare.hands(true)}catch(e){}}}return}
  if(!SR){toast('Voice works in Chrome. You can type your question.',1);return}
  if(BOT.hands)botHands(false,true);try{BOT.rec&&BOT.rec.abort()}catch(e){}
  const r=new SR();r.lang='en-IN';r.interimResults=true;r.maxAlternatives=1;BOT.rec=r;const inp=document.getElementById('botIn');let fin='';
@@ -1561,15 +1566,14 @@ function botListen(){if(window.AndroidShare&&AndroidShare.listen){botShow(true);
  r.onerror=e=>{botMicState(false);if(e.error==='not-allowed')toast('Allow microphone access to use voice',1)};
  r.onend=()=>{botMicState(false);const v=fin||(inp&&inp.value);if(v){if(inp)inp.value='';botAsk(v,true)}if(BOT.handsWas){BOT.handsWas=false;botHands(true,true)}};
  botShow(true);botMicState(true);try{r.start()}catch(e){botMicState(false)}}
-window.__botVoice=t=>{if(t)botAsk(t,true)};
-function botHands(on,silent){if(!SR||window.AndroidShare){if(on&&!silent)toast('Hands-free works in Chrome on a computer or phone browser. In the app, tap the mic.',1);return}
+window.__botVoice=t=>{if(BOT.handsWas&&NATIVE_HANDS){BOT.handsWas=false;try{AndroidShare.hands(true)}catch(e){}}if(t)botAsk(t,true)};
+function botHands(on,silent){if(NATIVE_HANDS){BOT.hands=on;try{localStorage.setItem('academy1111-bothands',on?'1':'0')}catch(e){}const sw=document.getElementById('botHands');if(sw)sw.checked=on;try{AndroidShare.hands(on)}catch(e){}botMicState(false);if(on&&!silent)toast('Hands-free on. Say "Hey '+botName()+'" any time while the app is open.');return}
+ if(!SR||window.AndroidShare){if(on&&!silent)toast('Hands-free works in Chrome on a computer or phone browser. In the app, tap the mic.',1);return}
  BOT.hands=on;try{localStorage.setItem('academy1111-bothands',on?'1':'0')}catch(e){}
  const sw=document.getElementById('botHands');if(sw)sw.checked=on;
  if(!on){if(!silent)BOT.handsWas=false;try{BOT.hrec&&BOT.hrec.abort()}catch(e){}BOT.hrec=null;botMicState(false);return}
  if(BOT.hrec)return;const r=new SR();r.lang='en-IN';r.continuous=true;r.interimResults=false;BOT.hrec=r;
- const wake=()=>new RegExp('\\b(hey|hi|ok|okay|hello)\\s+('+botName().toLowerCase().replace(/[^a-z0-9 ]/g,'')+'|bot|boat|board|bart)\\b','i');
- r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal)return;const s=res[0].transcript;const m=s.match(wake());if(!m)return;const rest=s.slice(m.index+m[0].length).replace(/^[\s,.]+/,'');
-  botShow(true);if(rest.length>2)botAsk(rest,true);else{BOT.handsWas=true;try{r.abort()}catch(x){}BOT.hrec=null;setTimeout(botListen,250)}};
+ r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal)return;botHeard(res[0].transcript)};
  r.onend=()=>{if(BOT.hrec===r){BOT.hrec=null;if(BOT.hands)setTimeout(()=>botHands(true,true),400)}};
  r.onerror=e=>{if(e.error==='not-allowed'){BOT.hands=false;const sw2=document.getElementById('botHands');if(sw2)sw2.checked=false;toast('Allow microphone access for hands-free',1)}};
  try{r.start();botMicState(false)}catch(e){}}
@@ -1583,8 +1587,8 @@ document.addEventListener('submit',e=>{if(e.target.id!=='botF')return;e.preventD
 document.addEventListener('change',e=>{if(e.target.id==='botHands'){e.stopImmediatePropagation();botHands(e.target.checked)}if(e.target.id==='botSpeak'){BOT.speak=e.target.checked;try{localStorage.setItem('academy1111-botspeak',e.target.checked?'1':'0')}catch(x){}}},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&BOT.open)botShow(false)});
 function botBoot(){try{BOT.speak=localStorage.getItem('academy1111-botspeak')!=='0';const sp=document.getElementById('botSpeak');if(sp)sp.checked=BOT.speak;
- const hs=document.getElementById('botHandsRow');if(hs&&(!SR||window.AndroidShare))hs.hidden=true;
- if(localStorage.getItem('academy1111-bothands')==='1'&&SR&&!window.AndroidShare)botHands(true,true)}catch(e){}}
+ const hs=document.getElementById('botHandsRow');if(hs&&!NATIVE_HANDS&&(!SR||window.AndroidShare))hs.hidden=true;
+ if(localStorage.getItem('academy1111-bothands')==='1'&&(NATIVE_HANDS||(SR&&!window.AndroidShare)))botHands(true,true)}catch(e){}}
 
 if(CLOUD)cloudBoot();else render();
 if('serviceWorker' in navigator)try{navigator.serviceWorker.register('/sw.js').catch(()=>{})}catch(e){}
