@@ -21,6 +21,8 @@ Live site: https://11-11-erp.vercel.app/ (login required)
 | `index.html` | The whole app: screens, styles and logic |
 | `config.js` | Supabase connection settings |
 | `supabase-setup.sql` | Database tables, roles and access rules |
+| `supabase/functions/admin-users/` | Server function behind the Users & logins screen |
+| `app-version.json` | Newest Android app version and its download link |
 | `supabase.js` | Bundled Supabase client library |
 | `sw.js`, `manifest.json` | Offline support and install settings |
 
@@ -32,11 +34,22 @@ Live site: https://11-11-erp.vercel.app/ (login required)
 4. Replace the academy's name, logo, contact details and search verification tags in `index.html`, `manifest.json`, `robots.txt` and `sitemap.xml`.
 5. Host the folder on Vercel or any static host.
 
-The Users & logins screen also needs a server function, `admin-users`, which is not in this repository yet. Without it, add logins from the Supabase dashboard.
+The Users & logins screen also needs the `admin-users` function. Deploy it with the Supabase CLI:
+
+```
+supabase functions deploy admin-users --no-verify-jwt
+```
+
+The function checks the caller's login and Super Admin role itself, which is why the gateway check is off.
+
+## Android app updates
+
+Android apps from version 3.0 load the live site. When one opens, it compares its own version with `app-version.json` and offers the download if it is older. To release a new version, set `version` and `url` (an https link to the APK, on a different domain from the site). With an empty `url`, no prompt is shown.
 
 ## Security
 
 - The anon key in `config.js` is meant to be public. Access is controlled by the row level security rules in `supabase-setup.sql`.
+- New logins and resets get a random password, shown once to the Super Admin.
 - Never commit passwords, service role keys or student data.
 
 ## Licence
