@@ -411,10 +411,10 @@ body.vtheme #themeBtn svg{animation:spinIn var(--m4) var(--eo) both}
  <button data-v="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span>Search</span></button>
  <button data-more="1"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg><span>More</span></button>
 </nav>
-<button type="button" class="botfab" id="botFab" aria-label="Open assistant" aria-expanded="false" aria-controls="botPanel"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z" opacity=".8"/></svg></button>
-<section class="botpanel" id="botPanel" hidden role="dialog" aria-label="Assistant">
- <header class="bothead"><div><b id="botTitle">Hey Bot</b><span>Ask by voice or type</span></div><button type="button" class="botx" data-botx="1" aria-label="Close assistant">✕</button></header>
- <div class="botopts"><label class="chk" id="botHandsRow"><input type="checkbox" id="botHands"> Hands-free "Hey Bot" (like Siri)</label><label class="chk"><input type="checkbox" id="botSpeak" checked> Speak replies</label></div>
+<button type="button" class="botfab" id="botFab" aria-label="Open Shiro assistant" aria-expanded="false" aria-controls="botPanel"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z" opacity=".8"/></svg></button>
+<section class="botpanel" id="botPanel" hidden role="dialog" aria-label="Shiro assistant">
+ <header class="bothead"><div><b id="botTitle">Hey Shiro</b><span>Ask by voice or type</span></div><button type="button" class="botx" data-botx="1" aria-label="Close assistant">✕</button></header>
+ <div class="botopts"><label class="chk" id="botHandsRow"><input type="checkbox" id="botHands"> Hands-free "Hey Shiro" (like Siri)</label><label class="chk"><input type="checkbox" id="botSpeak" checked> Speak replies</label></div>
  <div class="botlog" id="botLog" aria-live="polite"></div>
  <form class="botform" id="botF" autocomplete="off"><input id="botIn" placeholder="e.g. Show ADM 105" enterkeyhint="send" aria-label="Ask the assistant"><button type="button" class="botmic" id="botMic" aria-label="Speak"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="submit" class="btn botsend">Send</button></form>
 </section>
@@ -520,7 +520,7 @@ function seed(){
   if(st.batch==='B2'||st.batch==='B4'){const ex=st.batch==='B2'?'CBSE Class 10 Board (2024–25)':'CBSE Class 10 Board (2025–26)';const dt=st.batch==='B2'?'2025-05-13':'2026-05-13';
    for(const sub of ['English','Tamil','Mathematics','Science','Social Science'])marks.push({id:uid('m'),sid:st.id,type:'board',exam:ex,subject:sub,score:Math.min(100,base+ri(-6,12)),max:100,date:dt})}}
  const erp=seedERP(r,ri,students,staff,marks);settings.bioDevice='Face + fingerprint terminal (cloud)';settings.bioSerial='DEMO-1111-01';settings.bioLast=null;
- settings.grace=10;settings.adminName='Admin';Object.assign(settings,{tagline:'Your Education! Our passion !!',email:'11.11academy202@gmail.com',branches:'Theradi Branch & Rajakadai Branch, Thiruvottiyur.',mobiles:'8248 683792 | 9994435094',acYear:'2027 – 2028',admValid:'2028',website:'https://11-11-academy.vercel.app/',instagram:'https://www.instagram.com/11_11_academy/'});
+ settings.grace=10;settings.adminName='Admin';Object.assign(settings,{tagline:'Your Education! Our passion !!',email:'11.11academy202@gmail.com',branches:'Theradi Branch & Rajakadai Branch, Thiruvottiyur.',mobiles:'8248 683792 | 9994435094',acYear:'2027 – 2028',admValid:'2028',botName:'Shiro',website:'https://11-11-academy.vercel.app/',instagram:'https://www.instagram.com/11_11_academy/'});
  return{v:7,settings,staff,batches,students,staffAtt,stuAtt,marks,fees:erp.fees,enquiries:erp.enquiries};
 }
 const TKEY='academy1111-theme';
@@ -721,7 +721,7 @@ V.set=()=>{const s=S.settings;return `<div class="head"><div><h1>Settings</h1><p
   <div class="f"><label for="xEm">Email</label><input id="xEm" value="${esc(s.email||'')}"></div>
   <div class="f"><label for="xMob">Mobile numbers</label><input id="xMob" value="${esc(s.mobiles||'')}"></div>
   <div class="f" style="grid-column:1/-1"><label for="xBr">Branches</label><input id="xBr" value="${esc(s.branches||'')}"></div>
-  <div class="f"><label for="xBot">Assistant name (say "Hey …")</label><input id="xBot" value="${esc(s.botName??'Bot')}" maxlength="20"></div>
+  <div class="f"><label for="xBot">Assistant name (say "Hey …")</label><input id="xBot" value="${esc(!s.botName||/^bot$/i.test(s.botName)?'Shiro':s.botName)}" maxlength="20"></div>
   <div class="f"><label for="xWeb">Website</label><input id="xWeb" value="${esc(s.website??'https://11-11-academy.vercel.app/')}"></div>
   <div class="f"><label for="xIg">Instagram link</label><input id="xIg" value="${esc(s.instagram??'https://www.instagram.com/11_11_academy/')}"></div>
   <div class="f"><label for="xAy">Academic year (agreement)</label><input id="xAy" value="${esc(s.acYear||'')}"></div>
@@ -1361,7 +1361,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=id=
   S.marks.push({id:uid('m'),sid:f.dataset.sid,type:v('mt'),exam:v('mex'),subject:v('msub'),score:sc,max:mx,date:v('mdt')||TODAY});save();render();toast('Mark added');return}
  if(f.id==='addStu'){const roll=Math.max(100,...S.students.map(s=>s.roll))+1;S.students.push({id:'T'+roll+uid(''),roll,name:v('nsn'),batch:v('nsb'),parent:v('nsp'),phone:v('nsph').replace(/\D/g,'').slice(-10)});save();render();toast('Student added');return}
  if(f.id==='addStaff'){S.staff.push({id:uid('S'),name:v('nfn'),role:v('nfr'),subject:v('nfs'),phone:v('nfp').replace(/\D/g,'').slice(-10)});save();render();toast('Staff added');return}
- if(f.id==='acadF'){Object.assign(S.settings,{tagline:v('xTag'),email:v('xEm'),mobiles:v('xMob'),branches:v('xBr'),acYear:v('xAy'),admValid:v('xAv'),website:v('xWeb'),instagram:v('xIg'),botName:v('xBot')||'Bot'});save();render();toast('Academy details saved');return}
+ if(f.id==='acadF'){Object.assign(S.settings,{tagline:v('xTag'),email:v('xEm'),mobiles:v('xMob'),branches:v('xBr'),acYear:v('xAy'),admValid:v('xAv'),website:v('xWeb'),instagram:v('xIg'),botName:v('xBot')||'Shiro'});save();render();toast('Academy details saved');return}
  if(f.id==='setF'){Object.assign(S.settings,{grace:Math.max(0,+v('sgr')||0),adminName:v('sadm')||'Admin',group:v('sgrp'),sign:v('ssig')});save();render();toast('Settings saved');return}
 });
 /* ================= Cloud (Supabase) · login, roles, sync ================= */
@@ -1529,7 +1529,7 @@ document.addEventListener('click',e=>{const el=document.getElementById('siri');i
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SIRI.on)siriClose()});
 /* ---------- Assistant ("Hey Bot") ---------- */
 const BOT={open:false,msgs:[],acts:[],hands:false,rec:null,listening:false,spoke:false};
-const botName=()=>((S&&S.settings&&S.settings.botName)||'Bot').trim()||'Bot';
+const botName=()=>{const n=((S&&S.settings&&S.settings.botName)||'Shiro').trim();return !n||/^bot$/i.test(n)?'Shiro':n};
 const NUMW={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
 const ORDW={fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12};
 function botNums(t){const w=t.split(/\s+/),out=[];let i=0;
@@ -1544,7 +1544,7 @@ function botNorm(raw){let t=' '+String(raw||'').toLowerCase().replace(/[’']/g,
  t=t.replace(/\b(glass|glasses|clas|klass|cl ass)\b/g,'class').replace(/\b(grades)\b/g,'grade').replace(/\b(anser|ansar|answer|absents|absence|absences|absentees|absentee|apsent|absant|leaves)\b/g,'absent').replace(/\b(fess|fee s|feez|fis)\b/g,'fees').replace(/\bmarx\b/g,'marks').replace(/\bmost\b/g,'more');
  t=botNums(t.replace(/\s+/g,' ').trim());
  t=t.replace(/\b(a\s?d\s?m|adam|adm|edm|admin no|admission number|admission no|admission)\s*[-:]?\s*(\d+)/g,'adm $2').replace(/\badm-(\d+)/g,'adm $1');
- const nm=botName().toLowerCase();t=t.replace(new RegExp('^(hey|hi|ok|okay|hello|hay|he|a)\\s+('+nm.replace(/[^a-z0-9 ]/g,'')+'|bot|bots|board|boat|bart|but|bought)\\b[,\\s]*'),'').trim();
+ const nm=botName().toLowerCase();t=t.replace(new RegExp('^(hey|hi|ok|okay|hello|hay)\\s+('+nm.replace(/[^a-z0-9 ]/g,'')+'|shiro|shero|sheero|shiroh|shirow|shirou|shiru|siro|sheroo|cheero|chiro|hero|shiro\\.|bot|boat)\\b[,\\s]*'),'').trim();
  return t}
 function botClass(t){let g=null,m=t.match(/\b(?:grade|class|std|standard)\s*(\d{1,2})\b/)||t.match(/\b(\d{1,2})\s*(?:grade|class|std|standard)\b/);if(m)g=+m[1];
  if(!g)return null;const st=/\bstate\b/.test(t),cb=/\bcbse\b|\bc b s e\b/.test(t);
@@ -1665,7 +1665,7 @@ function botAsk(text,voice){text=String(text||'').trim();if(!text)return;BOT.msg
 function botShow(on){BOT.open=on;const p=document.getElementById('botPanel');if(!p)return;p.hidden=!on;document.getElementById('botFab').setAttribute('aria-expanded',on);if(on){if(!BOT.msgs.length)BOT.msgs.push({html:`Hi, I'm <b>${esc(botName())}</b>, your 11:11 Academy assistant.`+botHelp()});botRender();setTimeout(()=>{if(window.innerWidth>=900)document.getElementById('botIn')?.focus()},50)}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NATIVE_HANDS=!!(window.AndroidShare&&AndroidShare.hands);
-const botWake=()=>new RegExp('\\b(hey|hi|ok|okay|hello|hay|he|a)\\s+('+botName().toLowerCase().replace(/[^a-z0-9 ]/g,'')+'|bot|bots|boat|board|bart|but|bought|bot\\.)\\b','i');
+const botWake=()=>new RegExp('\\b(hey|hi|ok|okay|hello|hay)\\s+('+botName().toLowerCase().replace(/[^a-z0-9 ]/g,'')+'|shiro|shero|sheero|shiroh|shirow|shirou|shiru|siro|sheroo|cheero|chiro|hero|shiro\\.|bot|boat)\\b','i');
 function botHeard(s){if(BOT.mute)return;s=String(s||'');const m=s.match(botWake());
  if(BOT.await&&Date.now()<BOT.await){const q=m?s.slice(m.index+m[0].length).replace(/^[\s,.]+/,''):s;siriAsk(q);return}
  if(!m)return;const rest=s.slice(m.index+m[0].length).replace(/^[\s,.]+/,'');if(BOT.open)botShow(false);if(rest.length>2)siriAsk(rest);else siriListen()}
