@@ -338,6 +338,33 @@ table.plan{width:100%;max-width:560px}table.plan td:first-child{white-space:nowr
 @media (min-width:900px){.botfab{bottom:24px;right:24px}.botpanel{left:auto;right:24px;bottom:96px;width:400px;height:min(70vh,620px);border-radius:20px}}
 @media print{.botfab,.botpanel{display:none!important}}
 .btab{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.btab th,.btab td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.btab th:first-child,.btab td:first-child{text-align:left}.btab th{color:var(--mut);font-weight:600}
+
+:root{--m1:100ms;--m2:150ms;--m3:200ms;--m4:300ms;--eo:cubic-bezier(.16,1,.3,1);--ei:cubic-bezier(.7,0,.84,0)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes barUp{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes spinIn{from{opacity:0;transform:rotate(-90deg) scale(.6)}to{opacity:1;transform:none}}
+@keyframes pillIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+.rise{animation:rise var(--m4) var(--eo) both}
+.bars i.grow{transform-origin:50% 100%;animation:barUp var(--m4) var(--eo) both}
+.btn,.tile,.sn,.li.lb,.seg button,.ct,.bchip,.botfab,.dml,#nav button,.link{transition:transform var(--m1) var(--eo),opacity var(--m2) var(--eo)}
+.btn:active,.tile:active,.li.lb:active,.seg button:active,.ct:active,.bchip:active,.dml:active,#nav button:active{transform:scale(.97)}
+.botfab:active{transform:scale(.94)}
+@media (hover:hover){.li.lb:hover,.ct:hover,.tile:hover,.dml:hover{transform:translateY(-2px)}.btn:hover{opacity:.92}.sn:hover{transform:translateX(2px)}}
+body.vchg .sn[aria-current=true] svg,body.vchg #nav button[aria-current=true] svg{animation:pillIn var(--m3) var(--eo) both}
+body.vtheme #themeBtn svg{animation:spinIn var(--m4) var(--eo) both}
+.sheet:not([hidden]){animation:fadeIn var(--m2) var(--eo) both}.sheet:not([hidden])>*{animation:sheetUp var(--m3) var(--eo) both}
+.botpanel:not([hidden]){animation:sheetUp var(--m3) var(--eo) both}
+.dmpop:not([hidden]){animation:fadeIn var(--m2) var(--eo) both}.dmpop:not([hidden]) .dmpop-in{animation:popIn var(--m3) var(--eo) both}
+.bmsg{animation:rise var(--m3) var(--eo) both}
+.authbox{animation:rise var(--m4) var(--eo) both}.authlogo{animation:popIn var(--m4) var(--eo) both}
+.hero{position:relative;overflow:hidden}.hero>*{position:relative;z-index:1}
+.hero::after{content:"";position:absolute;right:-60px;top:-80px;width:320px;height:320px;border-radius:50%;border:2px solid rgba(255,255,255,.10);box-shadow:0 0 0 28px rgba(255,255,255,.04),0 0 0 56px rgba(255,255,255,.03),0 0 0 84px rgba(242,183,5,.05);pointer-events:none}
+.hero .chips>*{backdrop-filter:blur(2px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}}
+@media print{.rise,.grow{animation:none!important}}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
 <nav class="tabbar" id="nav" aria-label="Main">
@@ -465,7 +492,7 @@ const sysDark=()=>{try{return matchMedia('(prefers-color-scheme: dark)').matches
 const VIEWER_THEME=document.documentElement.getAttribute('data-theme');
 function applyTheme(t){const r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else if(VIEWER_THEME)r.setAttribute('data-theme',VIEWER_THEME);else r.removeAttribute('data-theme')}
 const isDark=()=>{const a=document.documentElement.getAttribute('data-theme');return a?a==='dark':sysDark()};
-function setTheme(t){try{localStorage.setItem(TKEY,t)}catch(e){}applyTheme(t)}
+function setTheme(t){try{localStorage.setItem(TKEY,t)}catch(e){}applyTheme(t);document.body.classList.add('vtheme');setTimeout(()=>document.body.classList.remove('vtheme'),400)}
 applyTheme(getTheme());
 const CFG=window.APP_CONFIG||{};
 const CLOUD=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase&&window.supabase.createClient);
@@ -1144,7 +1171,20 @@ function render(){
  $('#themeBtn').innerHTML=ico(isDark()?'sun':'moon');$('#themeBtn').setAttribute('aria-label',isDark()?'Switch to light mode':'Switch to dark mode');
  $('#main').innerHTML=V[U.v]();
  if(U.v==='form')fitForm();
+ if(U.v!==render._v||(U.mtest||U.mdraft?'t':'')+(U.sid||'')!==render._k){render._v=U.v;render._k=(U.mtest||U.mdraft?'t':'')+(U.sid||'');motionIn($('#main'))}
 }
+
+/* ---------- Motion ---------- */
+const RM=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function motionIn(m){if(!m||RM())return;document.body.classList.add('vchg');clearTimeout(motionIn._t);motionIn._t=setTimeout(()=>document.body.classList.remove('vchg'),500);
+ const pick=[...m.querySelectorAll('.head,.hero,.grid>*,.card,.li,.ctabs,.tile,.stu360>*,.bcard,table.mres,table.mreg')];const sel=[];
+ for(const el of pick){if(sel.length>=16)break;if(sel.some(a=>a.contains(el)))continue;if(el.offsetParent===null)continue;const r=el.getBoundingClientRect();if(r.top>innerHeight+40)continue;sel.push(el)}
+ sel.forEach((el,i)=>{el.classList.remove('rise');void el.offsetWidth;el.style.animationDelay=Math.min(i*30,300)+'ms';el.classList.add('rise');el.addEventListener('animationend',()=>{el.classList.remove('rise');el.style.animationDelay=''},{once:true})});
+ m.querySelectorAll('.bars i').forEach((b,i)=>{b.style.animationDelay=(150+Math.min(i*20,300))+'ms';b.classList.add('grow')});
+ m.querySelectorAll('.hero .chips b,.stat b,.grid .stat b').forEach((el,i)=>countUp(el,150+Math.min(i*30,300)))}
+function countUp(el,delay){const txt=el.textContent;const mm=txt.match(/^([^\d]*)([\d,]+(?:\.\d+)?)(.*)$/);if(!mm)return;const target=parseFloat(mm[2].replace(/,/g,''));if(!(target>0))return;
+ const dec=(mm[2].split('.')[1]||'').length,comma=mm[2].includes(',');const fmt=v=>{let s=v.toFixed(dec);if(comma)s=Number(s).toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec});return mm[1]+s+mm[3]};
+ el.textContent=fmt(0);const dur=300;let t0=null;setTimeout(()=>{const step=ts=>{if(!el.isConnected)return;if(t0==null)t0=ts;const k=Math.min(1,(ts-t0)/dur);const e=1-Math.pow(1-k,3);el.textContent=k<1?fmt(target*e):txt;if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)},delay)}
 function fitForm(){const w=$('#main').clientWidth-28;for(const p of document.querySelectorAll('.fpg'))p.style.zoom=1;fitVals();for(const p of document.querySelectorAll('.fpg'))p.style.zoom=Math.min(1,w/794)}
 function fitVals(){for(const e of document.querySelectorAll('.fpg .fv:not(.nb),.fpg .sig span')){e.style.fontSize='';let fs=parseFloat(getComputedStyle(e).fontSize),n=0;while(e.scrollWidth>e.clientWidth+1&&fs>9&&n<40){fs-=.5;n++;e.style.fontSize=fs+'px'}}}
 addEventListener('resize',()=>{if(U.v==='form')fitForm()});
