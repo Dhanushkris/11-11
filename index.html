@@ -379,6 +379,29 @@ body.vtheme #themeBtn svg{animation:spinIn var(--m4) var(--eo) both}
 .sp-bar em{display:block;height:100%;background:#f2b705;transform-origin:0 50%;animation:barFill 1100ms var(--eo) 300ms both}
 @keyframes barFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .sp-dm{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:11.5px;opacity:.7;animation:fadeIn var(--m4) var(--eo) 400ms both}
+
+.siri{position:fixed;inset:0;z-index:450;background:radial-gradient(120% 70% at 50% 100%,rgba(18,138,53,.35),transparent 60%),rgba(5,16,10,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:24px 20px calc(30px + env(safe-area-inset-bottom));color:#fff;animation:fadeIn var(--m3) var(--eo) both}
+.siri[hidden]{display:none}.siri.out{opacity:0;transition:opacity var(--m3) var(--ei)}
+.siri-x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:16px;cursor:pointer}
+.siri-card{width:min(560px,100%);text-align:center;display:grid;gap:10px;margin-bottom:8px}
+.siri-q{margin:0;font-size:15px;opacity:.7;font-style:italic;min-height:1.2em}
+.siri-a{font-size:clamp(20px,4.6vw,26px);line-height:1.35;font-weight:600;animation:rise var(--m4) var(--eo) both}.siri-a b{font-weight:600}
+.siri-hint{font-size:18px;font-weight:500;opacity:.85}
+.siri-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.siri-acts .btn{background:rgba(255,255,255,.14);color:#fff}.siri-acts .btn:first-child{background:#fff;color:#0b6a27}
+.siri-orb{position:relative;width:104px;height:104px;margin-top:18px;transition:transform var(--m4) var(--eo)}
+.siri-orb i{position:absolute;inset:0;border-radius:50%;filter:blur(9px);mix-blend-mode:screen;opacity:.95}
+.siri-orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,#3dff8a,#128a35 55%,transparent 72%);animation:orbA 2.6s linear infinite}
+.siri-orb i:nth-child(2){background:radial-gradient(circle at 65% 40%,#ffe066,#f2b705 50%,transparent 72%);animation:orbB 3.2s linear infinite}
+.siri-orb i:nth-child(3){background:radial-gradient(circle at 45% 70%,#5ee6d8,#1c7ed6 50%,transparent 72%);animation:orbA 3.8s linear infinite reverse}
+.siri-orb b{position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.55) 35%,transparent 70%);opacity:.6}
+@keyframes orbA{from{transform:rotate(0) translateX(7px)}to{transform:rotate(360deg) translateX(7px)}}
+@keyframes orbB{from{transform:rotate(360deg) translateY(6px) scale(.95)}to{transform:rotate(0) translateY(6px) scale(.95)}}
+@keyframes breathe{from{transform:scale(.9)}to{transform:scale(1.1)}}
+.siri[data-st=listen] .siri-orb{animation:breathe 900ms ease-in-out infinite alternate}
+.siri[data-st=think] .siri-orb i{animation-duration:.8s}
+.siri[data-st=answer] .siri-orb{transform:scale(.72)}
+.siri-brand{margin:10px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+@media (prefers-reduced-motion:reduce){.siri-orb,.siri-orb i{animation:none!important}}
 </style>
 <main id="main"><p class="mut">Loading…</p></main>
 <nav class="tabbar" id="nav" aria-label="Main">
@@ -391,7 +414,7 @@ body.vtheme #themeBtn svg{animation:spinIn var(--m4) var(--eo) both}
 <button type="button" class="botfab" id="botFab" aria-label="Open assistant" aria-expanded="false" aria-controls="botPanel"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z" opacity=".8"/></svg></button>
 <section class="botpanel" id="botPanel" hidden role="dialog" aria-label="Assistant">
  <header class="bothead"><div><b id="botTitle">Hey Bot</b><span>Ask by voice or type</span></div><button type="button" class="botx" data-botx="1" aria-label="Close assistant">✕</button></header>
- <div class="botopts"><label class="chk" id="botHandsRow"><input type="checkbox" id="botHands"> Hands-free ("Hey Bot")</label><label class="chk"><input type="checkbox" id="botSpeak" checked> Speak replies</label></div>
+ <div class="botopts"><label class="chk" id="botHandsRow"><input type="checkbox" id="botHands"> Hands-free "Hey Bot" (like Siri)</label><label class="chk"><input type="checkbox" id="botSpeak" checked> Speak replies</label></div>
  <div class="botlog" id="botLog" aria-live="polite"></div>
  <form class="botform" id="botF" autocomplete="off"><input id="botIn" placeholder="e.g. Show ADM 105" enterkeyhint="send" aria-label="Ask the assistant"><button type="button" class="botmic" id="botMic" aria-label="Speak"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="submit" class="btn botsend">Send</button></form>
 </section>
@@ -1481,6 +1504,29 @@ function cloudDataCard(){if(!CLOUD)return null;if(ME?.role!=='super_admin')retur
 const h=location.hash.slice(1);if(V[h])U.v=h;
 window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(V[k]&&k!==U.v){U.v=k;render()}});
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(getTheme()==='system')render()})}catch(e){}
+
+/* ---------- Siri-style voice overlay ---------- */
+const SIRI={on:false,timer:0};
+function siriEl(){let el=document.getElementById('siri');if(el)return el;el=document.createElement('div');el.id='siri';el.className='siri';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Voice assistant');
+ el.innerHTML='<button type="button" class="siri-x" data-siri-x="1" aria-label="Close voice assistant">✕</button><div class="siri-card"><p class="siri-q" id="siriQ"></p><div class="siri-a" id="siriA" aria-live="polite"></div><div class="siri-acts" id="siriActs"></div></div><div class="siri-orb" aria-hidden="true"><i></i><i></i><i></i><b></b></div><p class="siri-brand" id="siriBrand"></p>';document.body.appendChild(el);return el}
+function siriState(st,q,a,acts){const el=siriEl();el.hidden=false;el.classList.remove('out');SIRI.on=true;el.dataset.st=st;document.getElementById('siriQ').textContent=q||'';document.getElementById('siriA').innerHTML=a||'';document.getElementById('siriActs').innerHTML=acts||'';document.getElementById('siriBrand').textContent='Hey '+botName()}
+function siriClose(){const el=document.getElementById('siri');clearTimeout(SIRI.timer);BOT.await=0;SIRI.on=false;botStopSpeak();if(!el||el.hidden)return;el.classList.add('out');setTimeout(()=>{if(!SIRI.on){el.hidden=true;el.classList.remove('out')}},200)}
+function siriListen(prompt){siriState('listen','',`<span class="siri-hint">${esc(prompt||'Listening… ask me anything about the academy')}</span>`);BOT.await=Date.now()+8000;clearTimeout(SIRI.timer);SIRI.timer=setTimeout(()=>{if(SIRI.on&&document.getElementById('siri').dataset.st==='listen')siriClose()},8300)}
+function siriAsk(text){text=String(text||'').trim();clearTimeout(SIRI.timer);BOT.await=0;if(!text){siriListen();return}
+ if(/^(stop|cancel|close|exit|nothing|no|no thanks|thank you|thanks|thank you bot|bye|ok|okay|done)[.!]?$/i.test(text)){siriState('answer','“'+text+'”','<b>Okay.</b>');botSay('Okay.',()=>siriClose());return}
+ siriState('think','“'+text+'”','<span class="siri-hint">Thinking…</span>');
+ BOT.msgs.push({me:1,text});let a;try{a=botAnswer(text)}catch(e){console.error(e);a={say:'Sorry, something went wrong.',html:'Sorry, something went wrong.'}}BOT.msgs.push({html:a.html});BOT.msgs=BOT.msgs.slice(-40);botRender();
+ const acts=(a.close?'':botAct('Show details',()=>{siriClose();botShow(true)},''))+botAct('Close',()=>siriClose());
+ setTimeout(()=>{if(!SIRI.on)return;siriState('answer','“'+text+'”',`<b>${esc(a.say||'Done.')}</b>`,acts);
+  botSay(a.say,()=>{if(!SIRI.on)return;if(a.close){SIRI.timer=setTimeout(siriClose,900);return}siriListen('Anything else? Just ask.')})},250)}
+function botSay(t,done){done=done||(()=>{});t=t&&String(t).replace(/\s·\s/g,', ').replace(/(\d)%/g,'$1 percent').replace(/₹\s?([\d,]+)/g,'$1 rupees').replace(/\bADM-(\d+)/g,'A D M $1');if(!t||BOT.speak===false){setTimeout(done,900);return}const est=800+String(t).length*65;
+ if(window.AndroidShare&&AndroidShare.speak){const wasHands=BOT.hands&&NATIVE_HANDS;if(wasHands){try{AndroidShare.hands(false)}catch(e){}}let ok=false;try{ok=AndroidShare.speak(t)}catch(e){}
+  BOT.mute=true;setTimeout(()=>{BOT.mute=false;if(wasHands&&BOT.hands){try{AndroidShare.hands(true)}catch(e){}}done()},ok?est:400);return}
+ if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{BOT.mute=true;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';u.rate=1.02;let fin=false;const end=()=>{if(fin)return;fin=true;setTimeout(()=>{BOT.mute=false;done()},300)};u.onend=end;u.onerror=end;speechSynthesis.speak(u);setTimeout(end,est+2000);return}catch(e){BOT.mute=false}}
+ setTimeout(done,900)}
+function botStopSpeak(){try{window.AndroidShare&&AndroidShare.stopSpeak&&AndroidShare.stopSpeak()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}BOT.mute=false}
+document.addEventListener('click',e=>{const el=document.getElementById('siri');if(!el||el.hidden)return;if(e.target.closest('[data-siri-x]')||e.target===el){e.preventDefault();e.stopImmediatePropagation();siriClose()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SIRI.on)siriClose()});
 /* ---------- Assistant ("Hey Bot") ---------- */
 const BOT={open:false,msgs:[],acts:[],hands:false,rec:null,listening:false,spoke:false};
 const botName=()=>((S&&S.settings&&S.settings.botName)||'Bot').trim()||'Bot';
@@ -1614,13 +1660,15 @@ function botRender(){const el=document.getElementById('botLog');if(!el)return;el
  const t=document.getElementById('botTitle');if(t)t.textContent='Hey '+botName();}
 function botAsk(text,voice){text=String(text||'').trim();if(!text)return;BOT.msgs.push({me:1,text});let a;try{a=botAnswer(text)}catch(e){console.error(e);a={say:'Something went wrong.',html:'Sorry, something went wrong with that request.'}}
  BOT.msgs.push({html:a.html});BOT.msgs=BOT.msgs.slice(-40);botRender();
- if(voice&&a.say&&window.speechSynthesis&&BOT.speak!==false){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(a.say);u.lang='en-IN';u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
+ if(voice&&a.say)botSay(a.say);
  if(a.close&&window.innerWidth<900){setTimeout(()=>{botShow(false);toast(a.say)},350)}}
 function botShow(on){BOT.open=on;const p=document.getElementById('botPanel');if(!p)return;p.hidden=!on;document.getElementById('botFab').setAttribute('aria-expanded',on);if(on){if(!BOT.msgs.length)BOT.msgs.push({html:`Hi, I'm <b>${esc(botName())}</b>, your 11:11 Academy assistant.`+botHelp()});botRender();setTimeout(()=>{if(window.innerWidth>=900)document.getElementById('botIn')?.focus()},50)}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const NATIVE_HANDS=!!(window.AndroidShare&&AndroidShare.hands);
 const botWake=()=>new RegExp('\\b(hey|hi|ok|okay|hello|hay|he|a)\\s+('+botName().toLowerCase().replace(/[^a-z0-9 ]/g,'')+'|bot|bots|boat|board|bart|but|bought|bot\\.)\\b','i');
-function botHeard(s){if(BOT.await&&Date.now()<BOT.await){BOT.await=0;botAsk(s,true);return}const m=String(s||'').match(botWake());if(!m)return;const rest=s.slice(m.index+m[0].length).replace(/^[\s,.]+/,'');botShow(true);if(rest.length>2)botAsk(rest,true);else{BOT.await=Date.now()+9000;BOT.msgs.push({html:'Listening… say your question.'});botRender();toast('Listening… say your question')}}
+function botHeard(s){if(BOT.mute)return;s=String(s||'');const m=s.match(botWake());
+ if(BOT.await&&Date.now()<BOT.await){const q=m?s.slice(m.index+m[0].length).replace(/^[\s,.]+/,''):s;siriAsk(q);return}
+ if(!m)return;const rest=s.slice(m.index+m[0].length).replace(/^[\s,.]+/,'');if(BOT.open)botShow(false);if(rest.length>2)siriAsk(rest);else siriListen()}
 window.__botHear=t=>botHeard(t);
 window.__botHandsDenied=()=>{BOT.hands=false;const sw=document.getElementById('botHands');if(sw)sw.checked=false;try{localStorage.setItem('academy1111-bothands','0')}catch(e){}botMicState(false);toast('Allow microphone access for hands-free',1)};
 function botMicState(on){BOT.listening=on;const b=document.getElementById('botMic');if(b){b.classList.toggle('on',on);b.setAttribute('aria-label',on?'Listening…':'Speak')}const f=document.getElementById('botFab');if(f)f.classList.toggle('live',on||BOT.hands)}
@@ -1639,7 +1687,7 @@ function botHands(on,silent){if(NATIVE_HANDS){BOT.hands=on;try{localStorage.setI
  const sw=document.getElementById('botHands');if(sw)sw.checked=on;
  if(!on){if(!silent)BOT.handsWas=false;try{BOT.hrec&&BOT.hrec.abort()}catch(e){}BOT.hrec=null;botMicState(false);return}
  if(BOT.hrec)return;const r=new SR();r.lang='en-IN';r.continuous=true;r.interimResults=false;BOT.hrec=r;
- r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal)return;botHeard(res[0].transcript)};
+ r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal||BOT.mute)return;botHeard(res[0].transcript)};
  r.onend=()=>{if(BOT.hrec===r){BOT.hrec=null;if(BOT.hands)setTimeout(()=>botHands(true,true),400)}};
  r.onerror=e=>{if(e.error==='not-allowed'){BOT.hands=false;const sw2=document.getElementById('botHands');if(sw2)sw2.checked=false;toast('Allow microphone access for hands-free',1)}};
  try{r.start();botMicState(false)}catch(e){}}
